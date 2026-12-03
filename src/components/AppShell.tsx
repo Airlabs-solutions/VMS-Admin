@@ -391,7 +391,7 @@ export function AppShell({ user }: { user: SessionUser }) {
           <div className="flex min-h-[68px] items-center gap-2 sm:gap-4">
             <button
               type="button"
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-md text-white hover:bg-[#34414F] lg:hidden"
+              className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-md text-white hover:bg-sidebar-active lg:hidden"
               aria-label="Toggle module menu"
               onClick={() => setMobileOpen((v) => !v)}
             >
@@ -417,10 +417,10 @@ export function AppShell({ user }: { user: SessionUser }) {
                     type="button"
                     onClick={() => handleSelectModule(tab)}
                     className={cn(
-                      "inline-flex items-center gap-2 rounded-t-md border-t border-x px-4 py-2.5 text-xs sm:text-sm font-semibold transition-colors duration-150",
+                      "inline-flex cursor-pointer items-center gap-2 rounded-t-md border-t border-x px-4 py-2.5 text-xs font-semibold transition-colors duration-150 sm:text-sm",
                       isSelected
-                        ? "border-line bg-card text-brand-deep shadow-[inset_0_3px_0_0_#B66E52]"
-                        : "border-transparent bg-transparent text-[#E9E2D6] hover:bg-[#34414F] hover:text-white",
+                        ? "border-line bg-card text-brand-deep"
+                        : "border-transparent bg-transparent text-sidebar-muted hover:bg-sidebar-active hover:text-white",
                     )}
                   >
                     <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -572,7 +572,7 @@ export function AppShell({ user }: { user: SessionUser }) {
                           className={cn(
                             "group relative flex min-w-[78px] flex-col items-center justify-center gap-1 rounded-md px-2.5 py-1.5 text-center transition-colors duration-150",
                             active
-                              ? "bg-brand-soft font-semibold text-brand-deep shadow-[inset_0_-2px_0_0_#B66E52]"
+                              ? "bg-brand-soft font-semibold text-brand ring-1 ring-brand/20"
                               : "text-muted hover:bg-brand-soft/60 hover:text-ink",
                           )}
                         >

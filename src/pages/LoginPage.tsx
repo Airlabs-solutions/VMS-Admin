@@ -114,7 +114,7 @@ export function LoginPage() {
     <div className="grid min-h-screen place-items-center bg-canvas px-4 py-8 sm:px-5">
       <section className="relative w-full max-w-[460px] rounded-lg border border-line bg-card px-6 py-6 shadow-[0_1px_2px_rgba(28,36,52,0.05),0_8px_24px_rgba(28,36,52,0.05)] sm:px-9 sm:py-9">
         <img src="/logos/logo-ivory.svg" alt="AxetPro" className="h-9 w-auto rounded-md" />
-        <h1 className="mt-4 text-[30px] leading-none font-bold tracking-tight text-ink sm:text-[32px]">Sign in</h1>
+        <h1 className="mt-4 font-display text-[30px] leading-none font-bold tracking-tight text-ink sm:text-[32px]">Sign in</h1>
         <p className="mt-3 text-[15px] leading-6 text-muted">Use your email or continue with Google</p>
 
         {step === "choose" ? (
@@ -124,7 +124,7 @@ export function LoginPage() {
             ) : (
               <button
                 type="button"
-                className="inline-flex h-[50px] w-full items-center justify-center gap-3 rounded-md border border-line bg-card text-[15px] font-medium text-ink transition duration-200 ease-out hover:border-brand-mid disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex h-[50px] w-full cursor-pointer items-center justify-center gap-3 rounded-md border border-line bg-card text-[15px] font-medium text-ink shadow-xs transition duration-150 ease-out hover:border-brand-mid hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-60"
                 onClick={startGoogle}
                 disabled={pending}
               >
@@ -155,14 +155,14 @@ export function LoginPage() {
                   setError("");
                 }}
                 required
-                className="h-[50px] w-full rounded-md border border-line bg-card pr-3 pl-10 text-[15px] text-ink transition-colors duration-150 outline-none placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/15"
+                className="h-[50px] w-full rounded-md border border-line bg-card pr-3 pl-10 text-[15px] text-ink transition-colors duration-150 outline-none placeholder:text-muted hover:border-brand-mid focus:border-brand focus:ring-2 focus:ring-brand/20"
               />
             </span>
 
             {error ? <p className="mt-3 text-[13px] leading-5 text-status-danger" role="alert">{error}</p> : null}
 
             <button
-              className="mt-4 inline-flex h-[50px] w-full items-center justify-center gap-2 rounded-md bg-brand text-[15px] font-semibold text-white transition-colors duration-200 ease-out hover:bg-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand active:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-60"
+              className="mt-4 inline-flex h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-brand text-[15px] font-semibold text-white shadow-xs transition-colors duration-150 ease-out hover:bg-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand active:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-60"
               disabled={pending}
             >
               {pending && action === "otp" ? <Spinner /> : null}
@@ -174,14 +174,14 @@ export function LoginPage() {
             <p className="text-[15px] font-medium leading-6 text-ink">{notice || "A sign-in code was sent to the Super Admin Gmail."}</p>
             <p className="mt-2 text-[15px] leading-6 text-muted">Enter the OTP sent to the Super Admin Gmail to complete verification.</p>
             {devCode ? (
-              <p className="mt-3 rounded-[8px] border border-status-warn bg-status-warn-bg px-3 py-3 text-[13px] leading-5 text-status-warn">
-                Development code: {devCode}. It is shown here because Gmail sending is not configured.
+              <p className="mt-3 rounded-md border border-status-warn/30 bg-status-warn-bg px-3 py-3 text-[13px] leading-5 text-status-warn">
+                Development code: <span className="font-semibold tabular-nums">{devCode}</span>. It is shown here because Gmail sending is not configured.
               </p>
             ) : null}
             <div className="mt-4">
               <Field label="Gmail Code">
                 <TextInput
-                  className="h-[50px] rounded-md text-[16px] tracking-[0.18em]"
+                  className="h-[50px] rounded-md text-[16px] tracking-[0.18em] tabular-nums"
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   maxLength={6}
@@ -193,7 +193,7 @@ export function LoginPage() {
             </div>
             {error ? <p className="mt-3 text-[13px] leading-5 text-status-danger" role="alert">{error}</p> : null}
             <button
-              className="mt-4 inline-flex h-[50px] w-full items-center justify-center rounded-md bg-brand text-[15px] font-semibold text-white transition-colors duration-200 ease-out hover:bg-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand active:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-60"
+              className="mt-4 inline-flex h-[50px] w-full cursor-pointer items-center justify-center rounded-md bg-brand text-[15px] font-semibold text-white shadow-xs transition-colors duration-150 ease-out hover:bg-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand active:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-60"
               disabled={pending || code.length !== 6}
             >
               {pending ? "Checking code..." : "Verify & Sign In"}

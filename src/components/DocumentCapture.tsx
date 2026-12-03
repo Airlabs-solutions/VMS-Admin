@@ -125,6 +125,7 @@ export function DocumentLink({ id }: { id: string }) {
         setPending(true);
         void api<{ data: { url: string } }>(`/files/${id}/url`)
           .then((result) => window.open(result.data.url, "_blank", "noopener,noreferrer"))
+          .catch(() => {})
           .finally(() => setPending(false));
       }}
     >

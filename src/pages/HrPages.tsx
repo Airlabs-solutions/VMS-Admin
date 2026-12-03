@@ -1,7 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Users } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
+import { DateField } from "../components/DateField";
 import {
   Badge,
   Button,
@@ -20,6 +21,7 @@ import {
   linkClass,
 } from "../components/ui";
 import { ApiError, api, download } from "../lib/api";
+import { transliterateNameToArabic } from "../lib/transliterateName";
 
 type StatusObj = { code: string; label: string };
 type MoneyObj = { halalas: number; sar: number };
@@ -329,10 +331,14 @@ export function EmployeesPage() {
   const qc = useQueryClient();
   const [searchParams] = useSearchParams();
   const [q, setQ] = useState("");
-  const [status, setStatus] = useState("");
   const [nationality, setNationality] = useState("");
-  const [department, setDepartment] = useState("");
   const [expiringWithinDays, setExpiringWithinDays] = useState(() => searchParams.get("expiring") ?? "");
+  const [debouncedQ, setDebouncedQ] = useState("");
+
+  useEffect(() => {
+    const id = window.setTimeout(() => setDebouncedQ(q.trim()), 200);
+    return () => window.clearTimeout(id);
+  }, [q]);
 
   const [showColumns, setShowColumns] = useState(false);
   const [cols, setCols] = useState({
@@ -353,6 +359,7 @@ export function EmployeesPage() {
   const [importFile, setImportFile] = useState<File | null>(null);
   const [importPreview, setImportPreview] = useState<any>(null);
   const [formError, setFormError] = useState("");
+  const [customEmpNo, setCustomEmpNo] = useState(false);
 
   const [form, setForm] = useState({
     employeeNumber: "",
@@ -361,8 +368,8 @@ export function EmployeesPage() {
     nationality: "Saudi Arabia",
     gender: "male",
     jobTitle: "",
-    department: "Operations",
-    branch: "Riyadh HQ",
+    department: "",
+    branch: "",
     employmentStatus: "active",
     joinDate: new Date().toISOString().slice(0, 10),
     probationEndDate: "",
@@ -375,21 +382,24 @@ export function EmployeesPage() {
   });
 
   const params = new URLSearchParams();
-  if (q.trim()) params.set("q", q.trim());
-  if (status) params.set("status", status);
+  if (debouncedQ) params.set("q", debouncedQ);
   if (nationality.trim()) params.set("nationality", nationality.trim());
-  if (department.trim()) params.set("department", department.trim());
-  if (expiringWithinDays) params.set("expiringWithinDays", expiringWithinDays);
+  if (expiringWithinDays) params.set("expiring", expiringWithinDays);
 
   const employees = useQuery({
     queryKey: ["hr-employees", params.toString()],
     queryFn: () => api<{ data: EmployeeDto[]; meta: { total: number } }>(`/hr/employees?${params.toString()}`),
+    placeholderData: keepPreviousData,
   });
 
-  const lookups = useQuery({
-    queryKey: ["hr-lookups"],
-    queryFn: () => api<{ data: LookupItem[] }>("/hr/lookups"),
-  });
+  const nextAutoEmpNo = (() => {
+    let max = 0;
+    for (const emp of employees.data?.data ?? []) {
+      const m = emp.employeeNumber?.match(/^EMP-(\d+)$/i);
+      if (m) max = Math.max(max, Number(m[1]));
+    }
+    return `EMP-${String(max + 1).padStart(4, "0")}`;
+  })();
 
   const createMutation = useMutation({
     mutationFn: () =>
@@ -397,6 +407,7 @@ export function EmployeesPage() {
         method: "POST",
         body: {
           ...form,
+          employeeNumber: customEmpNo ? form.employeeNumber : "",
           probationEndDate: form.probationEndDate || undefined,
           passportNumber: form.passportNumber || undefined,
           passportExpiry: form.passportExpiry || undefined,
@@ -404,6 +415,7 @@ export function EmployeesPage() {
       }),
     onSuccess: () => {
       setShowCreate(false);
+      setCustomEmpNo(false);
       setFormError("");
       void qc.invalidateQueries({ queryKey: ["hr-employees"] });
       void qc.invalidateQueries({ queryKey: ["hr-dashboard"] });
@@ -436,8 +448,6 @@ export function EmployeesPage() {
     },
   });
 
-  const departments = (lookups.data?.data ?? []).filter((l) => l.kind === "department");
-  const branches = (lookups.data?.data ?? []).filter((l) => l.kind === "branch");
 
   const tableColumns = [
     "Emp #",
@@ -580,52 +590,78 @@ export function EmployeesPage() {
             }}
           >
             <Field label="Employee Number">
-              <TextInput
-                value={form.employeeNumber}
-                onChange={(e) => setForm({ ...form, employeeNumber: e.target.value })}
-                placeholder="EMP-0010"
-                required
-              />
+              <div className="flex gap-2">
+                <TextInput
+                  value={customEmpNo ? form.employeeNumber : nextAutoEmpNo}
+                  disabled={!customEmpNo}
+                  onChange={(e) => setForm({ ...form, employeeNumber: e.target.value })}
+                  placeholder="EMP-0001"
+                  className="tabular-nums"
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="shrink-0 px-3 text-xs"
+                  onClick={() => {
+                    if (customEmpNo) {
+                      setCustomEmpNo(false);
+                      setForm({ ...form, employeeNumber: "" });
+                    } else {
+                      setCustomEmpNo(true);
+                    }
+                  }}
+                >
+                  {customEmpNo ? "Auto" : "Custom"}
+                </Button>
+              </div>
             </Field>
-            <Field label="Name (English, as on Iqama)">
+            <Field label="Name (English, as on Iqama)" required>
               <TextInput
                 value={form.nameEn}
                 onChange={(e) => setForm({ ...form, nameEn: e.target.value })}
-                placeholder="Mohammed Al-Qahtani"
                 required
               />
             </Field>
             <Field label="Name (Arabic)">
-              <TextInput
-                value={form.nameAr}
-                onChange={(e) => setForm({ ...form, nameAr: e.target.value })}
-                placeholder="محمد القحطاني"
-              />
+              <div className="flex gap-2">
+                <TextInput
+                  dir="rtl"
+                  value={form.nameAr}
+                  onChange={(e) => setForm({ ...form, nameAr: e.target.value })}
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="shrink-0 px-3 text-xs"
+                  disabled={!form.nameEn.trim()}
+                  onClick={() => setForm({ ...form, nameAr: transliterateNameToArabic(form.nameEn) })}
+                >
+                  Auto-fill
+                </Button>
+              </div>
             </Field>
-            <Field label="Nationality">
+            <Field label="Nationality" required>
               <TextInput
                 value={form.nationality}
                 onChange={(e) => setForm({ ...form, nationality: e.target.value })}
                 required
               />
             </Field>
-            <Field label="Iqama / National ID (10 digits)">
+            <Field label="Iqama / National ID (10 digits)" required>
               <TextInput
                 value={form.iqamaNumber}
                 onChange={(e) => setForm({ ...form, iqamaNumber: e.target.value })}
-                placeholder="2456789012"
                 required
               />
             </Field>
-            <Field label="Iqama Expiry Date">
-              <TextInput
-                type="date"
+            <Field label="Iqama Expiry Date" required>
+              <DateField
                 value={form.iqamaExpiry}
-                onChange={(e) => setForm({ ...form, iqamaExpiry: e.target.value })}
+                onChange={(iqamaExpiry) => setForm({ ...form, iqamaExpiry })}
                 required
               />
             </Field>
-            <Field label="Mobile">
+            <Field label="Mobile" required>
               <PhoneInput
                 value={form.mobile}
                 onChange={(mobile) => setForm({ ...form, mobile })}
@@ -637,62 +673,49 @@ export function EmployeesPage() {
                 type="email"
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
-                placeholder="employee@company.sa"
               />
             </Field>
             <Field label="Job Title">
               <TextInput
                 value={form.jobTitle}
                 onChange={(e) => setForm({ ...form, jobTitle: e.target.value })}
-                placeholder="Heavy Truck Driver"
               />
             </Field>
             <Field label="Department">
-              <SelectInput value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })}>
-                <option value="">Select department</option>
-                {departments.map((d) => (
-                  <option key={d.id} value={d.name}>
-                    {d.name}
-                  </option>
-                ))}
-              </SelectInput>
+              <TextInput
+                value={form.department}
+                onChange={(e) => setForm({ ...form, department: e.target.value })}
+              />
             </Field>
             <Field label="Branch">
-              <SelectInput value={form.branch} onChange={(e) => setForm({ ...form, branch: e.target.value })}>
-                <option value="">Select branch</option>
-                {branches.map((b) => (
-                  <option key={b.id} value={b.name}>
-                    {b.name}
-                  </option>
-                ))}
-              </SelectInput>
-            </Field>
-            <Field label="Join Date">
               <TextInput
-                type="date"
+                value={form.branch}
+                onChange={(e) => setForm({ ...form, branch: e.target.value })}
+              />
+            </Field>
+            <Field label="Join Date" required>
+              <DateField
                 value={form.joinDate}
-                onChange={(e) => setForm({ ...form, joinDate: e.target.value })}
+                onChange={(joinDate) => setForm({ ...form, joinDate })}
                 required
               />
             </Field>
-            <Field label="Probation End Date (optional)">
-              <TextInput
-                type="date"
+            <Field label="Probation End Date">
+              <DateField
                 value={form.probationEndDate}
-                onChange={(e) => setForm({ ...form, probationEndDate: e.target.value })}
+                onChange={(probationEndDate) => setForm({ ...form, probationEndDate })}
               />
             </Field>
-            <Field label="Passport Number (optional)">
+            <Field label="Passport Number">
               <TextInput
                 value={form.passportNumber}
                 onChange={(e) => setForm({ ...form, passportNumber: e.target.value })}
               />
             </Field>
-            <Field label="Passport Expiry (optional)">
-              <TextInput
-                type="date"
+            <Field label="Passport Expiry">
+              <DateField
                 value={form.passportExpiry}
-                onChange={(e) => setForm({ ...form, passportExpiry: e.target.value })}
+                onChange={(passportExpiry) => setForm({ ...form, passportExpiry })}
               />
             </Field>
             <div className="flex items-end gap-2">
@@ -704,29 +727,14 @@ export function EmployeesPage() {
         </Panel>
       ) : null}
 
-      {employees.data && (rows.length > 0 || Boolean(q || status || department || nationality || expiringWithinDays)) ? (
+      {rows.length > 0 || Boolean(q || nationality || expiringWithinDays) ? (
       <Panel className="p-4">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <TextInput
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search name, Emp #, Iqama, mobile..."
           />
-          <SelectInput value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="">All statuses</option>
-            <option value="active">Active</option>
-            <option value="probation">Probation</option>
-            <option value="on_leave">On leave</option>
-            <option value="terminated">Terminated</option>
-          </SelectInput>
-          <SelectInput value={department} onChange={(e) => setDepartment(e.target.value)}>
-            <option value="">All departments</option>
-            {departments.map((d) => (
-              <option key={d.id} value={d.name}>
-                {d.name}
-              </option>
-            ))}
-          </SelectInput>
           <TextInput
             value={nationality}
             onChange={(e) => setNationality(e.target.value)}
@@ -751,7 +759,7 @@ export function EmployeesPage() {
           onRetry={() => void employees.refetch()}
         />
       ) : rows.length === 0 ? (
-        q || status || department || nationality || expiringWithinDays ? (
+        q || nationality || expiringWithinDays ? (
           <EmptyState
             title="No employees match these filters"
             detail="Try clearing or adjusting your search filters."
@@ -1131,17 +1139,15 @@ export function EmployeeDetailPage() {
                 />
               </Field>
               <Field label="Issue Date">
-                <TextInput
-                  type="date"
+                <DateField
                   value={docForm.issueDate}
-                  onChange={(e) => setDocForm({ ...docForm, issueDate: e.target.value })}
+                  onChange={(issueDate) => setDocForm({ ...docForm, issueDate })}
                 />
               </Field>
               <Field label="Expiry Date">
-                <TextInput
-                  type="date"
+                <DateField
                   value={docForm.expiryDate}
-                  onChange={(e) => setDocForm({ ...docForm, expiryDate: e.target.value })}
+                  onChange={(expiryDate) => setDocForm({ ...docForm, expiryDate })}
                   required
                 />
               </Field>
@@ -1225,23 +1231,22 @@ export function EmployeeDetailPage() {
                   placeholder={sponsorship?.muqeemReference || "MQ-88310"}
                 />
               </Field>
-              <Field label="Transfer From Sponsor (optional)">
+              <Field label="Transfer From Sponsor">
                 <TextInput
                   value={sponsorForm.fromSponsor}
                   onChange={(e) => setSponsorForm({ ...sponsorForm, fromSponsor: e.target.value })}
                 />
               </Field>
-              <Field label="Transfer To Sponsor (optional)">
+              <Field label="Transfer To Sponsor">
                 <TextInput
                   value={sponsorForm.toSponsor}
                   onChange={(e) => setSponsorForm({ ...sponsorForm, toSponsor: e.target.value })}
                 />
               </Field>
-              <Field label="Transfer Date (optional)">
-                <TextInput
-                  type="date"
+              <Field label="Transfer Date">
+                <DateField
                   value={sponsorForm.transferDate}
-                  onChange={(e) => setSponsorForm({ ...sponsorForm, transferDate: e.target.value })}
+                  onChange={(transferDate) => setSponsorForm({ ...sponsorForm, transferDate })}
                 />
               </Field>
               <div className="flex items-end">
@@ -1297,18 +1302,16 @@ export function EmployeeDetailPage() {
                 />
               </Field>
               <Field label="Start Date">
-                <TextInput
-                  type="date"
+                <DateField
                   value={contractForm.startDate}
-                  onChange={(e) => setContractForm({ ...contractForm, startDate: e.target.value })}
+                  onChange={(startDate) => setContractForm({ ...contractForm, startDate })}
                   required
                 />
               </Field>
               <Field label="End Date (for Fixed-Term)">
-                <TextInput
-                  type="date"
+                <DateField
                   value={contractForm.endDate}
-                  onChange={(e) => setContractForm({ ...contractForm, endDate: e.target.value })}
+                  onChange={(endDate) => setContractForm({ ...contractForm, endDate })}
                 />
               </Field>
               <Field label="Probation (Days)">
@@ -1380,10 +1383,9 @@ export function EmployeeDetailPage() {
                 }}
               >
                 <Field label="Effective Date">
-                  <TextInput
-                    type="date"
+                  <DateField
                     value={salaryForm.effectiveDate}
-                    onChange={(e) => setSalaryForm({ ...salaryForm, effectiveDate: e.target.value })}
+                    onChange={(effectiveDate) => setSalaryForm({ ...salaryForm, effectiveDate })}
                     required
                   />
                 </Field>
@@ -1494,10 +1496,9 @@ export function EmployeeDetailPage() {
                 </SelectInput>
               </Field>
               <Field label="Event Date">
-                <TextInput
-                  type="date"
+                <DateField
                   value={eventForm.eventDate}
-                  onChange={(e) => setEventForm({ ...eventForm, eventDate: e.target.value })}
+                  onChange={(eventDate) => setEventForm({ ...eventForm, eventDate })}
                   required
                 />
               </Field>

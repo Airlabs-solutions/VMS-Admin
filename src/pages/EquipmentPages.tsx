@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { HardHat } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
+import { DateField } from "../components/DateField";
 import {
   Badge,
   Button,
@@ -1043,10 +1044,10 @@ export function EquipmentDetailPage() {
                 <TextInput value={docForm.number} onChange={(e) => setDocForm({ ...docForm, number: e.target.value })} required />
               </Field>
               <Field label="Issue Date">
-                <TextInput type="date" value={docForm.issueDate} onChange={(e) => setDocForm({ ...docForm, issueDate: e.target.value })} />
+                <DateField value={docForm.issueDate} onChange={(issueDate) => setDocForm({ ...docForm, issueDate })} />
               </Field>
               <Field label="Expiry Date">
-                <TextInput type="date" value={docForm.expiryDate} onChange={(e) => setDocForm({ ...docForm, expiryDate: e.target.value })} required />
+                <DateField value={docForm.expiryDate} onChange={(expiryDate) => setDocForm({ ...docForm, expiryDate })} required />
               </Field>
               <div className="flex items-end">
                 <Button type="submit" disabled={addDoc.isPending}>
@@ -1092,18 +1093,16 @@ export function EquipmentDetailPage() {
                   />
                 </Field>
                 <Field label="Inspection Date">
-                  <TextInput
-                    type="date"
+                  <DateField
                     value={inspForm.inspectionDate}
-                    onChange={(e) => setInspForm({ ...inspForm, inspectionDate: e.target.value })}
+                    onChange={(inspectionDate) => setInspForm({ ...inspForm, inspectionDate })}
                     required
                   />
                 </Field>
                 <Field label="Next Due Date">
-                  <TextInput
-                    type="date"
+                  <DateField
                     value={inspForm.nextDueDate}
-                    onChange={(e) => setInspForm({ ...inspForm, nextDueDate: e.target.value })}
+                    onChange={(nextDueDate) => setInspForm({ ...inspForm, nextDueDate })}
                   />
                 </Field>
                 <Field label="Operating Hours at Inspection">
@@ -1196,10 +1195,9 @@ export function EquipmentDetailPage() {
                   />
                 </Field>
                 <Field label="Next Due Date">
-                  <TextInput
-                    type="date"
+                  <DateField
                     value={schedForm.nextDueDate}
-                    onChange={(e) => setSchedForm({ ...schedForm, nextDueDate: e.target.value })}
+                    onChange={(nextDueDate) => setSchedForm({ ...schedForm, nextDueDate })}
                     required
                   />
                 </Field>
@@ -1228,7 +1226,7 @@ export function EquipmentDetailPage() {
                 }}
               >
                 <Field label="Service Date">
-                  <TextInput type="date" value={logForm.date} onChange={(e) => setLogForm({ ...logForm, date: e.target.value })} required />
+                  <DateField value={logForm.date} onChange={(date) => setLogForm({ ...logForm, date })} required />
                 </Field>
                 <Field label="Service Performed">
                   <TextInput
@@ -1323,18 +1321,16 @@ export function EquipmentDetailPage() {
                 />
               </Field>
               <Field label="Mobilization Date">
-                <TextInput
-                  type="date"
+                <DateField
                   value={mobForm.mobilizationDate}
-                  onChange={(e) => setMobForm({ ...mobForm, mobilizationDate: e.target.value })}
+                  onChange={(mobilizationDate) => setMobForm({ ...mobForm, mobilizationDate })}
                   required
                 />
               </Field>
               <Field label="Expected Demobilization Date">
-                <TextInput
-                  type="date"
+                <DateField
                   value={mobForm.demobilizationDate}
-                  onChange={(e) => setMobForm({ ...mobForm, demobilizationDate: e.target.value })}
+                  onChange={(demobilizationDate) => setMobForm({ ...mobForm, demobilizationDate })}
                 />
               </Field>
               <Field label="Billing Rate Type">
@@ -1447,7 +1443,7 @@ export function EquipmentDetailPage() {
               }}
             >
               <Field label="Expense Date">
-                <TextInput type="date" value={expForm.date} onChange={(e) => setExpForm({ ...expForm, date: e.target.value })} required />
+                <DateField value={expForm.date} onChange={(date) => setExpForm({ ...expForm, date })} required />
               </Field>
               <Field label="Category">
                 <SelectInput value={expForm.category} onChange={(e) => setExpForm({ ...expForm, category: e.target.value })}>

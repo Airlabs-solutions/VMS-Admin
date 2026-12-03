@@ -3,10 +3,13 @@ import { FormEvent, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { DateField } from "../components/DateField";
 import { DocumentCapture, DocumentLink } from "../components/DocumentCapture";
+import { SearchableSelect } from "../components/SearchableSelect";
 import { Badge, Button, DataTable, EmptyState, Field, PageHeader, Panel, SelectInput, StateMessage, Tabs, TextInput } from "../components/ui";
 import { ApiError, api } from "../lib/api";
+import { uploadFile } from "../lib/files";
 import { emiSchedule, monthsRemaining } from "../lib/emi";
 import { formatDate, formatKm, formatSar } from "../lib/format";
+import { KSA_BANKS, KSA_FINANCE_COMPANIES } from "../lib/vehicleCatalog";
 import type { ListResponse, Money, Status } from "../types";
 
 type VehicleDetail = {
@@ -139,10 +142,6 @@ function Overview({ record }: { record: VehicleDetail }) {
         <PlatePhoto fileId={record.vehiclePhotoId} empty="No vehicle photo." />
       </Panel>
       <Panel className="p-4 text-sm">
-        <h2 className="font-semibold">Number plate photo</h2>
-        <PlatePhoto fileId={record.platePhotoId} empty="No number plate photo." />
-      </Panel>
-      <Panel className="p-4 text-sm">
         <h2 className="font-semibold">Next service</h2>
         {record.maintenance.length === 0 ? <p className="mt-2 text-muted">No schedule recorded.</p> : null}
         <ul className="mt-2 space-y-2">
@@ -215,7 +214,7 @@ function MaintenanceTab({ vehicleId }: { vehicleId: string }) {
         />
       ) : <StateMessage>Loading schedules...</StateMessage>}
       <form className="grid gap-3 rounded-lg border border-line bg-card p-4 shadow-[0_1px_2px_rgba(17,22,16,0.04)] md:grid-cols-3" onSubmit={(event) => { event.preventDefault(); saveLog.mutate(); }}>
-        <Field label="Service date"><TextInput type="date" value={log.date} onChange={(event) => setLog({ ...log, date: event.target.value })} required /></Field>
+        <Field label="Service date"><DateField value={log.date} onChange={(date) => setLog({ ...log, date })} required /></Field>
         <Field label="Odometer"><TextInput value={log.odometerKm} onChange={(event) => setLog({ ...log, odometerKm: event.target.value })} required /></Field>
         <Field label="Cost (SAR)"><TextInput value={log.cost} onChange={(event) => setLog({ ...log, cost: event.target.value })} required /></Field>
         <Field label="Workshop"><TextInput value={log.workshop} onChange={(event) => setLog({ ...log, workshop: event.target.value })} /></Field>
@@ -272,8 +271,8 @@ function IstimaraTab({ vehicleId }: { vehicleId: string }) {
       />
       <form className="grid gap-3 rounded-lg border border-line bg-card p-4 shadow-[0_1px_2px_rgba(17,22,16,0.04)] md:grid-cols-4" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
         <Field label="Number"><TextInput value={form.number} onChange={(event) => setForm({ ...form, number: event.target.value })} required /></Field>
-        <Field label="Issue date"><TextInput type="date" value={form.issueDate} onChange={(event) => setForm({ ...form, issueDate: event.target.value })} required /></Field>
-        <Field label="Expiry date"><TextInput type="date" value={form.expiryDate} onChange={(event) => setForm({ ...form, expiryDate: event.target.value })} required /></Field>
+        <Field label="Issue date"><DateField value={form.issueDate} onChange={(issueDate) => setForm({ ...form, issueDate })} required /></Field>
+        <Field label="Expiry date"><DateField value={form.expiryDate} onChange={(expiryDate) => setForm({ ...form, expiryDate })} required /></Field>
         <div className="flex items-end"><Button disabled={save.isPending}>{save.isPending ? "Saving..." : "Add renewal"}</Button></div>
       </form>
       <ErrorText error={error} />
@@ -326,8 +325,8 @@ function InsuranceTab({ vehicleId }: { vehicleId: string }) {
             <option value="third_party">Third party</option>
           </SelectInput>
         </Field>
-        <Field label="Start"><TextInput type="date" value={form.startDate} onChange={(event) => setForm({ ...form, startDate: event.target.value })} required /></Field>
-        <Field label="End"><TextInput type="date" value={form.endDate} onChange={(event) => setForm({ ...form, endDate: event.target.value })} required /></Field>
+        <Field label="Start"><DateField value={form.startDate} onChange={(startDate) => setForm({ ...form, startDate })} required /></Field>
+        <Field label="End"><DateField value={form.endDate} onChange={(endDate) => setForm({ ...form, endDate })} required /></Field>
         <Field label="Premium (SAR)"><TextInput value={form.premium} onChange={(event) => setForm({ ...form, premium: event.target.value })} required /></Field>
         <div><Button disabled={save.isPending}>{save.isPending ? "Saving..." : "Add policy"}</Button></div>
       </form>
@@ -340,7 +339,7 @@ function InsuranceTab({ vehicleId }: { vehicleId: string }) {
 function EmiTab({ vehicleId }: { vehicleId: string }) {
   const client = useQueryClient();
   const plans = useList<{ id: string; bank: string; interestRate: number; monthlyAmount: Money; balloonAmount: Money; totalPaid: Money; remaining: Money; nextDue: string | null; startDate: string | null; tenureMonths: number; installmentCount: number; installmentsLeft: number; status: Status; vehicleId: string }>("emi-" + vehicleId, `/emi/plans?vehicleId=${vehicleId}`);
-  const [form, setForm] = useState({ bank: "", emiAmount: "", balloonAmount: "0", interestRate: "0", tenureMonths: "36", startDate: "", dueDay: "1" });
+  const [form, setForm] = useState({ bank: "", emiAmount: "", balloonAmount: "0", interestRate: "0", tenureMonths: "", startDate: "", dueDay: "1" });
   const [error, setError] = useState<unknown>(null);
   const locked = plans.data?.data.some((plan) => plan.installmentsLeft < plan.installmentCount) ?? false;
   const tenure = Number(form.tenureMonths);
@@ -349,7 +348,7 @@ function EmiTab({ vehicleId }: { vehicleId: string }) {
   const save = useMutation({
     mutationFn: () => api("/emi/plans", { method: "POST", body: { vehicleId, bank: form.bank, emiAmount: Number(form.emiAmount), balloonAmount: Number(form.balloonAmount || 0), interestRate: Number(form.interestRate || 0), tenureMonths: Number(form.tenureMonths), startDate: form.startDate, dueDay: Number(form.dueDay) } }),
     onSuccess: async () => {
-      setForm({ bank: "", emiAmount: "", balloonAmount: "0", interestRate: "0", tenureMonths: "36", startDate: "", dueDay: "1" });
+      setForm({ bank: "", emiAmount: "", balloonAmount: "0", interestRate: "0", tenureMonths: "", startDate: "", dueDay: "1" });
       setError(null);
       await client.invalidateQueries({ queryKey: ["emi-" + vehicleId] });
       await client.invalidateQueries({ queryKey: ["emi-list"] });
@@ -360,14 +359,26 @@ function EmiTab({ vehicleId }: { vehicleId: string }) {
     <div className="space-y-4">
       {locked ? <StateMessage>Payments are already recorded, so this schedule stays as it is.</StateMessage> : (
         <form className="grid gap-3 rounded-lg border border-line bg-card p-4 shadow-[0_1px_2px_rgba(17,22,16,0.04)] md:grid-cols-3" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
-          <Field label="Bank"><TextInput value={form.bank} onChange={(event) => setForm({ ...form, bank: event.target.value })} required /></Field>
+          <Field label="Bank / Finance">
+            <SearchableSelect
+              value={form.bank}
+              placeholder="Select bank or finance company"
+              searchPlaceholder="Search bank or finance..."
+              required
+              groups={[
+                { label: "Banks in KSA", options: KSA_BANKS },
+                { label: "Finance & Auto Leasing Companies", options: KSA_FINANCE_COMPANIES },
+              ]}
+              onChange={(bank) => setForm({ ...form, bank })}
+            />
+          </Field>
           <Field label="EMI amount (SAR)"><TextInput value={form.emiAmount} onChange={(event) => setForm({ ...form, emiAmount: event.target.value })} required /></Field>
           <Field label="Balloon amount (SAR)"><TextInput value={form.balloonAmount} onChange={(event) => setForm({ ...form, balloonAmount: event.target.value })} /></Field>
           <Field label="Interest % per year"><TextInput value={form.interestRate} onChange={(event) => setForm({ ...form, interestRate: event.target.value })} required /></Field>
           <Field label="Tenure (months)"><TextInput value={form.tenureMonths} onChange={(event) => setForm({ ...form, tenureMonths: event.target.value })} required /></Field>
           <Field label="Start date"><DateField value={form.startDate} onChange={(startDate) => setForm({ ...form, startDate })} /></Field>
           <Field label="Months remaining"><TextInput value={remaining == null ? "" : String(remaining)} disabled readOnly /></Field>
-          <Field label="Due day (1 to 28)"><TextInput value={form.dueDay} onChange={(event) => setForm({ ...form, dueDay: event.target.value })} required /></Field>
+          <Field label="Payment day (1 to 28)"><TextInput value={form.dueDay} onChange={(event) => setForm({ ...form, dueDay: event.target.value })} required /></Field>
           <div className="flex items-end"><Button disabled={!preview || !form.startDate || !form.bank.trim() || save.isPending}>{plans.data?.data.length ? "Replace schedule" : "Create schedule"}</Button></div>
           {preview ? <p className="text-sm text-muted md:col-span-3">EMI {formatSar({ halalas: preview.monthlyHalalas })} for {tenure} months.{preview.balloonHalalas > 0 ? ` Balloon ${formatSar({ halalas: preview.balloonHalalas })} after the monthly payments.` : ""}{remaining == null ? "" : ` ${remaining} months remaining.`} <span className="font-semibold text-ink">Total {formatSar({ halalas: preview.totalHalalas })}.</span></p> : null}
         </form>
@@ -428,7 +439,7 @@ function FuelTab({ vehicleId }: { vehicleId: string }) {
   return <SimpleLog vehicleId={vehicleId} path="/fuel" columns={["Date", "Liters", "Cost", "Odometer", "Approval"]} map={(row) => [formatDate(row.date as string), String(row.liters), formatSar(row.cost as Money), formatKm(row.odometerKm as number), (row.approvalStatus as Status).label]} fields={[["date", "Date", "date"], ["liters", "Liters", "text"], ["cost", "Cost (SAR)", "text"], ["odometerKm", "Odometer", "text"], ["station", "Station", "text"]]} />;
 }
 function ViolationTab({ vehicleId }: { vehicleId: string }) {
-  return <SimpleLog vehicleId={vehicleId} path="/violations" columns={["Date", "Number", "Type", "Amount", "Status"]} map={(row) => [formatDate(row.date as string), String(row.number), String(row.type), formatSar(row.amount as Money), (row.status as Status).label]} fields={[["date", "Date", "date"], ["number", "Number", "text"], ["type", "Type", "text"], ["amount", "Amount (SAR)", "text"]]} />;
+  return <SimpleLog vehicleId={vehicleId} path="/violations" columns={["Date", "Number", "Type", "Amount", "Status"]} map={(row) => [formatDate(row.date as string), row.number ? String(row.number) : "-", String(row.type), formatSar(row.amount as Money), (row.status as Status).label]} fields={[["date", "Date", "date"], ["number", "Number", "text"], ["type", "Type", "text"], ["amount", "Amount (SAR)", "text"]]} />;
 }
 function TripTab({ vehicleId }: { vehicleId: string }) {
   return <SimpleLog vehicleId={vehicleId} path="/trips" columns={["Date", "From", "To", "Distance"]} map={(row) => [formatDate(row.date as string), String(row.startLocation), String(row.endLocation), formatKm(row.distanceKm as number)]} fields={[["date", "Date", "date"], ["startLocation", "Start", "text"], ["endLocation", "End", "text"], ["startKm", "Start km", "text"], ["endKm", "End km", "text"], ["purpose", "Purpose", "text"]]} />;
@@ -476,11 +487,27 @@ function SimpleLog({
             </SelectInput>
           </Field>
         ) : null}
-        {fields.map(([key, label, type]) => (
-          <Field key={key} label={label}>
-            <TextInput type={type === "date" ? "date" : "text"} value={form[key] ?? ""} onChange={(event) => setForm({ ...form, [key]: event.target.value })} required={key !== "station" && key !== "purpose" && key !== "notes"} />
-          </Field>
-        ))}
+        {fields.map(([key, label, type]) => {
+          const isRequired = key !== "station" && key !== "purpose" && key !== "notes" && key !== "number";
+          return (
+            <Field key={key} label={label} required={isRequired}>
+              {type === "date" ? (
+                <DateField
+                  value={form[key] ?? ""}
+                  onChange={(val) => setForm({ ...form, [key]: val })}
+                  required={isRequired}
+                />
+              ) : (
+                <TextInput
+                  type="text"
+                  value={form[key] ?? ""}
+                  onChange={(event) => setForm({ ...form, [key]: event.target.value })}
+                  required={isRequired}
+                />
+              )}
+            </Field>
+          );
+        })}
         <div className="flex items-end"><Button>Save</Button></div>
       </form>
       <ErrorText error={error} />
@@ -538,15 +565,13 @@ function HandoverTab({
     mutationFn: async () => {
       if (!driverId) throw new ApiError("Select a driver to hand over the vehicle to", 400);
       const uploadedIds = await Promise.all(
-        files.map(async (file) => {
-          const body = new FormData();
-          body.append("file", file);
-          body.append("category", "handovers");
-          body.append("entityType", "vehicle");
-          body.append("entityId", vehicleId);
-          const result = await api<{ data: { id: string } }>("/files", { method: "POST", body });
-          return result.data.id;
-        }),
+        files.map((file) =>
+          uploadFile(file, "handovers", {
+            category: "handovers",
+            entityType: "vehicle",
+            entityId: vehicleId,
+          }),
+        ),
       );
       await api(`/drivers/${driverId}/assign`, {
         method: "POST",

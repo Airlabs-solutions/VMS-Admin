@@ -58,7 +58,14 @@ const costNames: Record<string, string> = {
   other: "Other",
 };
 
-const costPalette = ["#202B3A", "#B66E52", "#475970", "#D19780", "#6B7C8E", "#E9E2D6"];
+const costPalette = [
+  "var(--color-chart-1)",
+  "var(--color-chart-2)",
+  "var(--color-chart-3)",
+  "var(--color-chart-4)",
+  "var(--color-chart-5)",
+  "var(--color-chart-6)",
+];
 
 const recordLabels: Record<string, string> = {
   vehicles: "Vehicle",
@@ -228,12 +235,12 @@ export function DashboardPage() {
   const companyName = me.data?.data.companyName || "Company fleet";
 
   const fleetItems: ChartItem[] = [
-    { label: "Active", value: cards?.active ?? 0, color: "#a8d95b" },
-    { label: "Assigned", value: cards?.assigned ?? 0, color: "#94c34f" },
-    { label: "Workshop", value: cards?.inMaintenance ?? 0, color: "#86b356" },
-    { label: "No driver", value: cards?.unassigned ?? 0, color: "#ffb765" },
-    { label: "Expiring", value: cards?.monthlyExpiries?.total ?? 0, color: "#d9e486" },
-    { label: "Alerts", value: openAlerts.length, color: "#e8e8e8" },
+    { label: "Active", value: cards?.active ?? 0, color: "var(--color-chart-1)" },
+    { label: "Assigned", value: cards?.assigned ?? 0, color: "var(--color-chart-2)" },
+    { label: "Workshop", value: cards?.inMaintenance ?? 0, color: "var(--color-chart-3)" },
+    { label: "No driver", value: cards?.unassigned ?? 0, color: "var(--color-chart-4)" },
+    { label: "Expiring", value: cards?.monthlyExpiries?.total ?? 0, color: "var(--color-chart-5)" },
+    { label: "Alerts", value: openAlerts.length, color: "var(--color-chart-6)" },
   ];
 
   const costItems: Array<ChartItem & { name: string }> = Object.entries(costs.data?.data.categories ?? {}).map(([key, value], index) => ({
@@ -258,21 +265,21 @@ export function DashboardPage() {
           label: "Assigned",
           current: cards.assigned,
           total: cards.totalVehicles,
-          color: "#a8d95b",
+          color: "var(--color-chart-1)",
           detail: cards.unassigned === 0 ? "Every vehicle has a driver" : `${cards.unassigned} without a driver`,
         },
         {
           label: "Active",
           current: cards.active,
           total: cards.totalVehicles,
-          color: "#86b356",
+          color: "var(--color-chart-2)",
           detail: cards.totalVehicles - cards.active === 0 ? "The whole fleet is active" : `${cards.totalVehicles - cards.active} not active`,
         },
         {
           label: "Available",
           current: Math.max(0, cards.totalVehicles - cards.inMaintenance),
           total: cards.totalVehicles,
-          color: "#ffb765",
+          color: "var(--color-chart-4)",
           detail: cards.inMaintenance === 0 ? "No vehicles in maintenance" : `${cards.inMaintenance} in the workshop`,
         },
       ]
@@ -280,7 +287,8 @@ export function DashboardPage() {
 
   const showAttention = dueItems.length > 0;
   const health = !cards || cards.totalVehicles === 0 ? 0 : Math.round((cards.active / cards.totalVehicles) * 100);
-  const capacity = !cards ? 0 : Math.min(100, Math.round((cards.totalVehicles / FLEET_LIMIT) * 100));
+  const fleetLimit = me.data?.data.limits?.vehicles ?? FLEET_LIMIT;
+  const capacity = !cards ? 0 : Math.min(100, Math.round((cards.totalVehicles / Math.max(1, fleetLimit)) * 100));
 
   return (
     <div className="space-y-4">
@@ -326,15 +334,11 @@ export function DashboardPage() {
               </div>
               <div className="mt-3 flex flex-wrap justify-end gap-x-4 gap-y-1 text-xs text-muted">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-sm bg-[#a8d95b]" />
-                  Selected
+                  <span className="h-2 w-2 rounded-sm bg-brand" />
+                  Peak
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-sm bg-[#ffb765]" />
-                  Accent
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-sm bg-[#e8e8e8]" />
+                  <span className="h-2 w-2 rounded-sm bg-line" />
                   Other
                 </span>
               </div>
@@ -365,20 +369,20 @@ export function DashboardPage() {
             </section>
 
             <section className={cn(cardClass, "flex h-full flex-col 2xl:col-span-4 2xl:row-span-2")}>
-              <div className="rounded-lg bg-[#202B3A] p-4 text-white sm:p-5">
+              <div className="rounded-lg bg-sidebar p-4 text-white sm:p-5">
                 <div className="flex items-center justify-between gap-3 text-xs">
-                  <span className="font-medium text-[#E9E2D6]">Fleet card</span>
+                  <span className="font-medium text-sidebar-muted">Fleet card</span>
                   <span className="truncate text-white/90">{companyName}</span>
                 </div>
-                <p className="mt-8 text-xs text-[#E9E2D6]">Registered vehicles</p>
-                <p className="mt-1 text-4xl font-semibold tracking-tight tabular-nums">{cards.totalVehicles.toLocaleString("en-US")}</p>
+                <p className="mt-8 text-xs text-sidebar-muted">Registered vehicles</p>
+                <p className="mt-1 font-display text-4xl font-semibold tracking-tight tabular-nums">{cards.totalVehicles.toLocaleString("en-US")}</p>
                 <div className="mt-8 flex items-end justify-between gap-4">
                   <div>
-                    <p className="text-[11px] text-[#E9E2D6]">Active</p>
+                    <p className="text-[11px] text-sidebar-muted">Active</p>
                     <p className="mt-0.5 text-sm font-medium tabular-nums">{cards.active.toLocaleString("en-US")}</p>
                   </div>
                   <div className="text-right">
-                    <p className="text-[11px] text-[#E9E2D6]">Drivers</p>
+                    <p className="text-[11px] text-sidebar-muted">Drivers</p>
                     <p className="mt-0.5 text-sm font-medium tabular-nums">{(cards.drivers ?? 0).toLocaleString("en-US")}</p>
                   </div>
                 </div>
@@ -409,26 +413,26 @@ export function DashboardPage() {
                   </Link>
                 }
               />
-              <div className="h-3 overflow-hidden rounded-md bg-line" role="meter" aria-valuenow={cards.totalVehicles} aria-valuemin={0} aria-valuemax={FLEET_LIMIT} aria-label="Fleet capacity">
-                <div className="h-3 rounded-md bg-[#202B3A]" style={{ width: `${capacity}%` }} />
+              <div className="h-3 overflow-hidden rounded-md bg-line" role="meter" aria-valuenow={cards.totalVehicles} aria-valuemin={0} aria-valuemax={fleetLimit} aria-label="Fleet capacity">
+                <div className="h-3 rounded-md bg-brand" style={{ width: `${capacity}%` }} />
               </div>
               <div className="mt-2 flex items-center justify-between text-sm tabular-nums">
                 <span className="font-semibold text-ink">{cards.totalVehicles.toLocaleString("en-US")}</span>
-                <span className="text-muted">{FLEET_LIMIT.toLocaleString("en-US")}</span>
+                <span className="text-muted">{fleetLimit.toLocaleString("en-US")}</span>
               </div>
             </section>
 
             <section className={cn(cardClass, "relative 2xl:col-span-3")}>
               <h2 className="text-[15px] font-semibold text-ink">Quick tips</h2>
               <p className="mt-3 pr-12 text-sm leading-6 text-ink">{tip.text}</p>
-              <Link to={tip.href} className="mt-4 inline-flex text-sm font-medium text-brand-deep hover:text-ink">
+              <Link to={tip.href} className="mt-4 inline-flex text-sm font-medium text-brand hover:text-brand-strong">
                 Read more
               </Link>
               <div className="pointer-events-none absolute right-4 bottom-4 grid grid-cols-2 gap-1" aria-hidden="true">
-                <span className="h-3.5 w-3.5 rounded-sm bg-[#202B3A]" />
-                <span className="h-3.5 w-3.5 rounded-sm bg-[#B66E52]" />
-                <span className="h-3.5 w-3.5 rounded-sm bg-[#E9E2D6]" />
-                <span className="h-3.5 w-3.5 rounded-sm bg-[#34414F]" />
+                <span className="h-3.5 w-3.5 rounded-sm bg-sidebar" />
+                <span className="h-3.5 w-3.5 rounded-sm bg-brand" />
+                <span className="h-3.5 w-3.5 rounded-sm bg-highlight" />
+                <span className="h-3.5 w-3.5 rounded-sm bg-sidebar-active" />
               </div>
             </section>
           </div>

@@ -4,14 +4,17 @@ import { FormEvent, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { DateField } from "../components/DateField";
 import { DocumentCapture } from "../components/DocumentCapture";
+import { SearchableSelect } from "../components/SearchableSelect";
 import { Badge, Button, EmptyState, Field, PageHeader, Panel, PhoneInput, SelectInput, StateMessage, TextArea, TextInput, linkClass } from "../components/ui";
 import { ApiError, api } from "../lib/api";
 import { emiSchedule, monthsRemaining } from "../lib/emi";
 import { formatDate, formatSar } from "../lib/format";
+import { KSA_BANKS, KSA_FINANCE_COMPANIES, findMatchingVehiclePhotos, getBrandOptions, getVehicleNameOptions } from "../lib/vehicleCatalog";
 import type { ListResponse, Status } from "../types";
 
 type Vehicle = {
   id: string;
+  make: string;
   name: string;
   plateNumber: string;
   model: string;
@@ -50,6 +53,7 @@ type LinkedDriver = {
 
 type Draft = {
   id: string | null;
+  make: string;
   name: string;
   plateNumber: string;
   model: string;
@@ -133,6 +137,7 @@ const fuels = [
 function blankDraft(): Draft {
   return {
     id: null,
+    make: "",
     name: "",
     plateNumber: "",
     model: "",
@@ -179,7 +184,7 @@ function blankEmi(): EmiDraft {
     emiAmount: "",
     balloonAmount: "0",
     interestRate: "0",
-    tenureMonths: "36",
+    tenureMonths: "",
     startDate: "",
     dueDay: "1",
   };
@@ -193,6 +198,7 @@ function dateInput(value: string | null | undefined) {
 function draftFrom(vehicle: Vehicle): Draft {
   return {
     id: vehicle.id,
+    make: vehicle.make ?? "",
     name: vehicle.name,
     plateNumber: vehicle.plateNumber,
     model: vehicle.model,
@@ -300,10 +306,10 @@ export function VehiclesPage() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [emi, setEmi] = useState<EmiDraft>(blankEmi());
   const [emiLocked, setEmiLocked] = useState(false);
-  const [plateFile, setPlateFile] = useState<File | null>(null);
   const [vehicleFile, setVehicleFile] = useState<File | null>(null);
   const [istimaraFile, setIstimaraFile] = useState<File | null>(null);
   const [extraFiles, setExtraFiles] = useState<File[]>([]);
+  const [autoPhotoSource, setAutoPhotoSource] = useState("");
   const [newDriver, setNewDriver] = useState<NewDriver>(blankDriver());
   const [driverFiles, setDriverFiles] = useState<File[]>([]);
   const [error, setError] = useState("");
@@ -322,12 +328,51 @@ export function VehiclesPage() {
     enabled: Boolean(draft?.driverId) && draft?.driverId !== ADD_DRIVER,
   });
 
+  const allVehicles = vehicles.data?.data ?? [];
+  const brandOptions = useMemo(() => getBrandOptions(allVehicles), [allVehicles]);
+  const vehicleNameOptions = useMemo(
+    () => getVehicleNameOptions(draft?.make ?? "", allVehicles),
+    [draft?.make, allVehicles],
+  );
+
+  function applyAutoPhotos(nextDraft: Draft, manualFile: File | null): Draft {
+    if (manualFile) return nextDraft;
+    // Keep existing manual photos when editing an already-saved vehicle
+    if (nextDraft.id && nextDraft.vehiclePhotoId && !autoPhotoSource) return nextDraft;
+    const match = findMatchingVehiclePhotos(allVehicles, {
+      make: nextDraft.make,
+      name: nextDraft.name,
+      model: nextDraft.model,
+      excludeId: nextDraft.id,
+    });
+    if (match && (match.vehiclePhotoId || match.photoIds.length > 0)) {
+      setAutoPhotoSource(match.matchedLabel);
+      return {
+        ...nextDraft,
+        vehiclePhotoId: match.vehiclePhotoId ?? nextDraft.vehiclePhotoId,
+        photoIds:
+          !nextDraft.id && (nextDraft.photoIds.length === 0 || Boolean(autoPhotoSource))
+            ? match.photoIds
+            : nextDraft.photoIds,
+      };
+    }
+    if (autoPhotoSource) {
+      setAutoPhotoSource("");
+      return {
+        ...nextDraft,
+        vehiclePhotoId: null,
+        photoIds: !nextDraft.id ? [] : nextDraft.photoIds,
+      };
+    }
+    return nextDraft;
+  }
+
   function openAdd() {
     setError("");
-    setPlateFile(null);
     setVehicleFile(null);
     setIstimaraFile(null);
     setExtraFiles([]);
+    setAutoPhotoSource("");
     setNewDriver(blankDriver());
     setDriverFiles([]);
     setEmi(blankEmi());
@@ -337,10 +382,10 @@ export function VehiclesPage() {
 
   function openEdit(vehicle: Vehicle) {
     setError("");
-    setPlateFile(null);
     setVehicleFile(null);
     setIstimaraFile(null);
     setExtraFiles([]);
+    setAutoPhotoSource("");
     setNewDriver(blankDriver());
     setDriverFiles([]);
     setEmi(blankEmi());
@@ -406,28 +451,28 @@ export function VehiclesPage() {
         });
         driverId = created.data.id;
       }
-      const wantsEmi = !emiLocked && Boolean(emi.bank.trim() || emi.emiAmount.trim() || emi.startDate);
+      const wantsEmi = !emiLocked && Boolean(emi.bank.trim() || emi.emiAmount.trim() || emi.tenureMonths.trim() || emi.startDate);
       const emiAmount = Number(emi.emiAmount);
       const balloonAmount = Number(emi.balloonAmount || 0);
       const interest = Number(emi.interestRate || 0);
-      const tenure = Number(emi.tenureMonths || 36);
+      const tenure = Number(emi.tenureMonths);
       const dueDay = Number(emi.dueDay || 1);
-      if (wantsEmi && (!emi.bank.trim() || !emi.emiAmount.trim() || !emi.startDate)) {
-        throw new ApiError("Complete the EMI section, or leave bank, EMI amount, and start date empty", 400);
+      if (wantsEmi && (!emi.bank.trim() || !emi.emiAmount.trim() || !emi.tenureMonths.trim() || !emi.startDate)) {
+        throw new ApiError("Complete the EMI section, or leave bank, EMI amount, tenure, and start date empty", 400);
       }
       if (wantsEmi && (!emiSchedule(emiAmount, balloonAmount, tenure) || interest < 0 || interest > 100 || dueDay < 1 || dueDay > 28)) {
-        throw new ApiError("Check the EMI amount, balloon amount, interest, tenure, and due day", 400);
+        throw new ApiError("Check the EMI amount, balloon amount, interest, tenure, and payment day", 400);
       }
-      const [platePhotoId, vehiclePhotoId, istimaraFileId, uploadedExtras] = await Promise.all([
-        plateFile ? uploadPhoto(plateFile, "plates") : Promise.resolve(undefined),
+      const [vehiclePhotoId, istimaraFileId, uploadedExtras] = await Promise.all([
         vehicleFile ? uploadPhoto(vehicleFile, "vehicles") : Promise.resolve(undefined),
         istimaraFile ? uploadPhoto(istimaraFile, "istimara") : Promise.resolve(undefined),
         Promise.all(extraFiles.map((file) => uploadPhoto(file, "vehicles"))),
       ]);
+      const finalVehiclePhotoId = vehiclePhotoId || draft.vehiclePhotoId || undefined;
       const body = {
         name: draft.name,
         plateNumber: draft.plateNumber,
-        make: draft.name,
+        make: draft.make.trim() || draft.name.trim(),
         model: draft.model,
         year: draft.year,
         color: draft.color,
@@ -446,8 +491,7 @@ export function VehiclesPage() {
         ...(istimaraFileId ? { istimaraFileIds: [istimaraFileId] } : {}),
         ...(driverId === draft.driverId && newDriver.ocrFileIds?.length ? { driverLicenseFileIds: newDriver.ocrFileIds } : {}),
         fahasExpiry: draft.fahasExpiry,
-        ...(platePhotoId ? { platePhotoId } : {}),
-        ...(vehiclePhotoId ? { vehiclePhotoId } : {}),
+        ...(finalVehiclePhotoId ? { vehiclePhotoId: finalVehiclePhotoId } : {}),
       };
       let vehicleId = draft.id ?? "";
       try {
@@ -492,10 +536,10 @@ export function VehiclesPage() {
       setDraft(null);
       setEmi(blankEmi());
       setEmiLocked(false);
-      setPlateFile(null);
       setVehicleFile(null);
       setIstimaraFile(null);
       setExtraFiles([]);
+      setAutoPhotoSource("");
       setNewDriver(blankDriver());
       setDriverFiles([]);
       await client.invalidateQueries({ queryKey: ["vehicles"] });
@@ -524,7 +568,7 @@ export function VehiclesPage() {
       if (insuranceFilter === "none" && vehicle.insurance) return false;
       if (insuranceFilter && insuranceFilter !== "none" && vehicle.insurance?.status.code !== insuranceFilter) return false;
       if (!term) return true;
-      const haystack = [vehicle.name, vehicle.plateNumber, vehicle.model, vehicle.color, vehicle.currentDriverName, vehicle.note]
+      const haystack = [vehicle.make, vehicle.name, vehicle.plateNumber, vehicle.model, vehicle.color, vehicle.currentDriverName, vehicle.note]
         .filter(Boolean)
         .join(" ")
         .toLowerCase();
@@ -554,8 +598,32 @@ export function VehiclesPage() {
     <form onSubmit={onSubmit}>
       <div className="grid gap-4 lg:grid-cols-[220px_1fr]">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
-          <PhotoPicker label="Vehicle photo" file={vehicleFile} existingId={draft.vehiclePhotoId} onChange={setVehicleFile} />
-          <PhotoPicker label="Number plate photo" file={plateFile} existingId={draft.platePhotoId} onChange={setPlateFile} />
+          <div className="space-y-1">
+            <PhotoPicker
+              label="Vehicle photo"
+              file={vehicleFile}
+              existingId={draft.vehiclePhotoId}
+              onChange={(file) => {
+                setVehicleFile(file);
+                if (file) setAutoPhotoSource("");
+              }}
+            />
+            {autoPhotoSource && !vehicleFile && draft.vehiclePhotoId ? (
+              <div className="flex items-center justify-between gap-2 text-xs text-muted">
+                <span>Auto-filled from {autoPhotoSource}</span>
+                <button
+                  type="button"
+                  className="text-brand-deep hover:text-ink"
+                  onClick={() => {
+                    setAutoPhotoSource("");
+                    setDraft({ ...draft, vehiclePhotoId: null });
+                  }}
+                >
+                  Clear
+                </button>
+              </div>
+            ) : null}
+          </div>
           <PhotoPicker label="Istimara picture" file={istimaraFile} existingId={null} onChange={setIstimaraFile} />
               {draft.photoIds.map((id) => (
                 <div key={id} className="space-y-1">
@@ -599,14 +667,36 @@ export function VehiclesPage() {
               </label>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Vehicle company name">
-                <TextInput value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} required />
+              <Field label="Brand name">
+                <SearchableSelect
+                  value={draft.make}
+                  options={brandOptions}
+                  placeholder="Select brand"
+                  searchPlaceholder="Search brand..."
+                  required
+                  onChange={(val) => setDraft(applyAutoPhotos({ ...draft, make: val, name: "" }, vehicleFile))}
+                />
+              </Field>
+              <Field label="Vehicle name">
+                <SearchableSelect
+                  value={draft.name}
+                  options={vehicleNameOptions}
+                  disabled={!draft.make.trim()}
+                  placeholder={draft.make.trim() ? "Select vehicle name" : "Select brand first"}
+                  searchPlaceholder="Search vehicle name..."
+                  required
+                  onChange={(val) => setDraft(applyAutoPhotos({ ...draft, name: val }, vehicleFile))}
+                />
               </Field>
               <Field label="Vehicle number">
                 <TextInput value={draft.plateNumber} onChange={(event) => setDraft({ ...draft, plateNumber: event.target.value })} required />
               </Field>
-              <Field label="Model">
-                <TextInput value={draft.model} onChange={(event) => setDraft({ ...draft, model: event.target.value })} required />
+              <Field label="Model year">
+                <TextInput
+                  value={draft.model}
+                  onChange={(event) => setDraft(applyAutoPhotos({ ...draft, model: event.target.value }, vehicleFile))}
+                  required
+                />
               </Field>
               <Field label="Color">
                 <TextInput value={draft.color} onChange={(event) => setDraft({ ...draft, color: event.target.value })} required />
@@ -655,8 +745,18 @@ export function VehiclesPage() {
                 <h3 className="text-sm font-semibold">EMI</h3>
                 {emiLocked ? <p className="mt-1 text-sm text-muted">Payments are already recorded, so this schedule stays as it is.</p> : null}
               </div>
-              <Field label="Bank">
-                <TextInput value={emi.bank} disabled={emiLocked} onChange={(event) => setEmi({ ...emi, bank: event.target.value })} />
+              <Field label="Bank / Finance">
+                <SearchableSelect
+                  value={emi.bank}
+                  disabled={emiLocked}
+                  placeholder="Select bank or finance company"
+                  searchPlaceholder="Search bank or finance..."
+                  groups={[
+                    { label: "Banks in KSA", options: KSA_BANKS },
+                    { label: "Finance & Auto Leasing Companies", options: KSA_FINANCE_COMPANIES },
+                  ]}
+                  onChange={(bank) => setEmi({ ...emi, bank })}
+                />
               </Field>
               <Field label="EMI amount (SAR)">
                 <TextInput value={emi.emiAmount} disabled={emiLocked} onChange={(event) => setEmi({ ...emi, emiAmount: event.target.value })} inputMode="decimal" />
@@ -676,7 +776,7 @@ export function VehiclesPage() {
               <Field label="Months remaining">
                 <TextInput value={monthsLeft == null ? "" : String(monthsLeft)} disabled readOnly />
               </Field>
-              <Field label="Due day (1 to 28)">
+              <Field label="Payment day (1 to 28)">
                 <TextInput value={emi.dueDay} disabled={emiLocked} onChange={(event) => setEmi({ ...emi, dueDay: event.target.value })} inputMode="numeric" />
               </Field>
               <EmiSummary emi={emi} />
@@ -781,9 +881,8 @@ export function VehiclesPage() {
         {filtered.map((vehicle) => (
           <li key={vehicle.id} className="rounded-lg border border-line bg-card p-4 shadow-[0_1px_2px_rgba(17,22,16,0.04)]">
             <div className="grid gap-4 md:grid-cols-[180px_1fr]">
-              <div className="grid grid-cols-2 gap-2 md:grid-cols-1">
+              <div>
                 <PhotoThumb fileId={vehicle.vehiclePhotoId} label="Vehicle" />
-                <PhotoThumb fileId={vehicle.platePhotoId} label="Number plate" />
               </div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -798,7 +897,7 @@ export function VehiclesPage() {
                   </div>
                 </div>
                 <dl className="mt-3 grid gap-3 rounded-md bg-canvas p-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
-                  <div><dt className="text-muted">Model</dt><dd>{vehicle.model}</dd></div>
+                  <div><dt className="text-muted">Model year</dt><dd>{vehicle.model}</dd></div>
                   <div><dt className="text-muted">Color</dt><dd>{vehicle.color}</dd></div>
                   <div><dt className="text-muted">Fuel</dt><dd>{vehicle.fuelType.label}</dd></div>
                   <div><dt className="text-muted">Driver</dt><dd>{vehicle.currentDriverName ?? "Unassigned"}</dd></div>

@@ -143,15 +143,15 @@ export function ColumnChart({
                   aria-label={`${item.label}: ${formatValue(item.value)}`}
                 >
                   {hot ? (
-                    <span className="h-full w-full bg-[#B66E52] transition-colors group-hover:bg-[#9F5B43]" />
+                    <span className="h-full w-full bg-brand transition-colors group-hover:bg-brand-strong" />
                   ) : (
-                    <span className="h-full w-full bg-[#E5E8E8] group-hover:bg-[#D5DADA]" />
+                    <span className="h-full w-full bg-line transition-colors group-hover:bg-brand-mid" />
                   )}
                 </button>
-                <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 hidden w-max -translate-x-1/2 rounded-md border border-line bg-card px-2.5 py-2 text-left shadow-[0_8px_24px_rgba(32,43,58,0.10)] group-hover:block group-focus-within:block">
+                <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 hidden w-max -translate-x-1/2 rounded-md border border-line bg-card px-2.5 py-2 text-left shadow-md group-hover:block group-focus-within:block">
                   <span className="block text-[11px] text-muted">{item.label}</span>
                   <span className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-ink tabular-nums">
-                    <span className="h-2 w-2 rounded-sm bg-[#B66E52]" />
+                    <span className="h-2 w-2 rounded-sm bg-brand" />
                     {formatValue(item.value)}
                   </span>
                 </span>
@@ -188,11 +188,11 @@ export function Gauge({ value, caption }: { value: number; caption: string }) {
           <path
             d={d}
             fill="none"
-            stroke="#202B3A"
+            stroke="var(--color-brand)"
             strokeWidth="10"
             strokeLinecap="round"
             strokeDasharray={`${shown} ${length}`}
-            className="transition-[stroke-dasharray] duration-300 ease-out dark:stroke-[#B66E52]"
+            className="transition-[stroke-dasharray] duration-300 ease-out"
           />
         </svg>
         <figcaption className="absolute inset-x-0 bottom-0 text-center">
