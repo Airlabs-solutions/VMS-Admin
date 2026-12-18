@@ -17,6 +17,7 @@ import {
   Menu,
   MessageSquare,
   Moon,
+  Plus,
   PlusCircle,
   Search,
   Settings,
@@ -30,6 +31,7 @@ import {
 } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { SwapIcon } from "./ui";
 import { api } from "../lib/api";
 import { cn } from "../lib/cn";
 import { applyTheme, currentTheme, type ThemeName } from "../lib/theme";
@@ -37,7 +39,7 @@ import type { ListResponse, SessionUser, Status } from "../types";
 
 type ModuleKey = "fleet" | "hr" | "equipment";
 
-type RibbonItem = {
+type NavItem = {
   to: string;
   label: string;
   icon: typeof LayoutDashboard;
@@ -45,20 +47,21 @@ type RibbonItem = {
   exact?: boolean;
 };
 
-type RibbonGroup = {
+type NavGroup = {
   id: string;
-  caption: string;
-  items: RibbonItem[];
+  label: string;
+  items: NavItem[];
 };
 
 type ModuleTabDef = {
   key: ModuleKey;
   label: string;
+  shortLabel: string;
   defaultPath: string;
   icon: typeof CarFront;
   ctaLabel: string;
   ctaTo: string;
-  groups: RibbonGroup[];
+  groups: NavGroup[];
 };
 
 function buildModuleTabs(
@@ -74,6 +77,7 @@ function buildModuleTabs(
     tabs.push({
       key: "fleet",
       label: "Fleet Management",
+      shortLabel: "Fleet",
       defaultPath: "/dashboard",
       icon: CarFront,
       ctaLabel: "Add vehicle",
@@ -81,32 +85,32 @@ function buildModuleTabs(
       groups: [
         {
           id: "fleet-overview",
-          caption: "Overview",
+          label: "Overview",
           items: [
-            { to: "/dashboard", label: "Fleet Dashboard", icon: LayoutDashboard, exact: true },
+            { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, exact: true },
           ],
         },
         {
           id: "fleet-ops",
-          caption: "Fleet Operations",
+          label: "Operations",
           items: [
-            { to: "/vehicles", label: "Vehicle Register", icon: CarFront },
+            { to: "/vehicles", label: "Vehicles", icon: CarFront },
             { to: "/drivers", label: "Drivers", icon: Users },
             { to: "/messages", label: "Messages", icon: MessageSquare, badgeCount: unreadMessages },
           ],
         },
         {
           id: "fleet-finance",
-          caption: "Finance & Fuel",
+          label: "Finance and fuel",
           items: [
             { to: "/insurance", label: "Insurance", icon: Shield },
-            { to: "/emi", label: "EMI Schedule", icon: CircleDollarSign },
-            { to: "/fuel", label: "Fuel Logs", icon: Fuel },
+            { to: "/emi", label: "EMI", icon: CircleDollarSign },
+            { to: "/fuel", label: "Fuel logs", icon: Fuel },
           ],
         },
         {
           id: "fleet-admin",
-          caption: "Compliance & System",
+          label: "Compliance",
           items: [
             { to: "/alerts", label: "Alerts", icon: Bell, badgeCount: openAlertsCount },
             ...(isSuper ? [{ to: "/platform", label: "Companies", icon: Building }] : []),
@@ -121,6 +125,7 @@ function buildModuleTabs(
     tabs.push({
       key: "hr",
       label: "Human Resources (HR)",
+      shortLabel: "HR",
       defaultPath: "/hr",
       icon: Briefcase,
       ctaLabel: "Add employee",
@@ -128,34 +133,34 @@ function buildModuleTabs(
       groups: [
         {
           id: "hr-overview",
-          caption: "HR Overview",
+          label: "Overview",
           items: [
-            { to: "/hr", label: "HR Dashboard", icon: LayoutDashboard, exact: true },
+            { to: "/hr", label: "HR overview", icon: LayoutDashboard, exact: true },
           ],
         },
         {
           id: "hr-workforce",
-          caption: "Employee Management",
+          label: "Employees",
           items: [
-            { to: "/hr/employees", label: "Employee Register", icon: UserCheck, exact: true },
-            { to: "/hr/employees?action=new", label: "New Employee", icon: UserPlus, exact: true },
-            { to: "/hr/employees?action=import", label: "Bulk Import", icon: FileSpreadsheet, exact: true },
+            { to: "/hr/employees", label: "Employee register", icon: UserCheck, exact: true },
+            { to: "/hr/employees?action=new", label: "New employee", icon: UserPlus, exact: true },
+            { to: "/hr/employees?action=import", label: "Bulk import", icon: FileSpreadsheet, exact: true },
           ],
         },
         {
           id: "hr-compliance",
-          caption: "Compliance & Setup",
+          label: "Compliance",
           items: [
-            { to: "/hr/employees?expiring=30", label: "Expiring Docs", icon: AlertTriangle, exact: true },
-            { to: "/hr?lookups=open", label: "Depts & Lookups", icon: Layers, exact: true },
-            { to: "/alerts", label: "HR Alerts", icon: Bell, badgeCount: openAlertsCount },
+            { to: "/hr/employees?expiring=30", label: "Expiring docs", icon: AlertTriangle, exact: true },
+            { to: "/hr?lookups=open", label: "Departments", icon: Layers, exact: true },
+            { to: "/alerts", label: "Alerts", icon: Bell, badgeCount: openAlertsCount },
           ],
         },
         ...(isSuper
           ? [
               {
                 id: "hr-system",
-                caption: "Administration",
+                label: "System",
                 items: [
                   { to: "/platform", label: "Companies", icon: Building },
                   { to: "/settings", label: "Settings", icon: Settings },
@@ -171,6 +176,7 @@ function buildModuleTabs(
     tabs.push({
       key: "equipment",
       label: "Equipment Management",
+      shortLabel: "Equipment",
       defaultPath: "/equipment",
       icon: HardHat,
       ctaLabel: "Add equipment",
@@ -178,34 +184,34 @@ function buildModuleTabs(
       groups: [
         {
           id: "eq-overview",
-          caption: "Equipment Overview",
+          label: "Overview",
           items: [
-            { to: "/equipment", label: "Equipment Dashboard", icon: LayoutDashboard, exact: true },
+            { to: "/equipment", label: "Equipment overview", icon: LayoutDashboard, exact: true },
           ],
         },
         {
           id: "eq-register",
-          caption: "Asset Register",
+          label: "Assets",
           items: [
-            { to: "/equipment/assets", label: "Equipment Register", icon: Wrench, exact: true },
-            { to: "/equipment/assets?action=new", label: "New Equipment", icon: PlusCircle, exact: true },
-            { to: "/equipment/assets?action=import", label: "Bulk Import", icon: FileSpreadsheet, exact: true },
+            { to: "/equipment/assets", label: "Equipment register", icon: Wrench, exact: true },
+            { to: "/equipment/assets?action=new", label: "New equipment", icon: PlusCircle, exact: true },
+            { to: "/equipment/assets?action=import", label: "Bulk import", icon: FileSpreadsheet, exact: true },
           ],
         },
         {
           id: "eq-deployment",
-          caption: "Site Mobilization & Setup",
+          label: "Site mobilization",
           items: [
-            { to: "/equipment/mobilizations", label: "Mobilization Board", icon: MapPin },
-            { to: "/equipment?categories=open", label: "Categories & Checklists", icon: FolderKanban, exact: true },
-            { to: "/alerts", label: "Equipment Alerts", icon: Bell, badgeCount: openAlertsCount },
+            { to: "/equipment/mobilizations", label: "Mobilizations", icon: MapPin },
+            { to: "/equipment?categories=open", label: "Categories", icon: FolderKanban, exact: true },
+            { to: "/alerts", label: "Alerts", icon: Bell, badgeCount: openAlertsCount },
           ],
         },
         ...(isSuper
           ? [
               {
                 id: "eq-system",
-                caption: "Administration",
+                label: "System",
                 items: [
                   { to: "/platform", label: "Companies", icon: Building },
                   { to: "/settings", label: "Settings", icon: Settings },
@@ -237,7 +243,7 @@ function detectModuleFromPath(pathname: string, current: ModuleKey): ModuleKey {
   return current;
 }
 
-function isRibbonItemActive(item: RibbonItem, pathname: string, search: string): boolean {
+function isNavItemActive(item: NavItem, pathname: string, search: string): boolean {
   const fullCurrent = `${pathname}${search}`;
   if (item.to.includes("?")) {
     return fullCurrent === item.to;
@@ -277,23 +283,23 @@ function initials(name: string) {
 
 function SearchResults({ search }: { search: UseQueryResult<{ data: SearchResult }> }) {
   return (
-    <div className="absolute top-11 right-0 left-0 z-50 rounded-lg border border-line bg-card p-2 shadow-[0_8px_24px_rgba(20,40,30,0.12)]">
-      {search.isLoading ? <p className="px-2 py-3 text-sm text-muted">Searching...</p> : null}
-      {search.isError ? <p className="px-2 py-3 text-sm text-status-danger">Search failed. Try again.</p> : null}
+    <div className="menu-pop elevation-popover absolute top-11 right-0 left-0 z-50 rounded-[12px] bg-card p-1.5">
+      {search.isLoading ? <p className="px-2.5 py-3 text-sm text-muted">Searching...</p> : null}
+      {search.isError ? <p className="px-2.5 py-3 text-sm text-status-danger">Search failed. Try again.</p> : null}
       {search.data?.data.vehicles.map((vehicle) => (
-        <Link key={vehicle.id} to={`/vehicles/${vehicle.id}`} className="block rounded-md px-2 py-2 text-sm hover:bg-brand-soft">
+        <Link key={vehicle.id} to={`/vehicles/${vehicle.id}`} className="flex items-center justify-between gap-2 rounded-[6px] px-2.5 py-2 text-sm transition-colors duration-150 hover:bg-brand-soft">
           <span className="font-medium text-ink">{vehicle.plateNumber}</span>
-          <span className="ms-2 text-muted">{vehicle.make} {vehicle.model}</span>
+          <span className="truncate text-xs text-muted">{vehicle.make} {vehicle.model}</span>
         </Link>
       ))}
       {search.data?.data.drivers.map((driver) => (
-        <Link key={driver.id} to="/drivers" className="block rounded-md px-2 py-2 text-sm hover:bg-brand-soft">
+        <Link key={driver.id} to="/drivers" className="flex items-center justify-between gap-2 rounded-[6px] px-2.5 py-2 text-sm transition-colors duration-150 hover:bg-brand-soft">
           <span className="font-medium text-ink">{driver.name}</span>
-          <span className="ms-2 text-muted">{driver.mobileMasked}</span>
+          <span className="text-xs text-muted tabular-nums">{driver.mobileMasked}</span>
         </Link>
       ))}
       {search.data && search.data.data.vehicles.length + search.data.data.drivers.length === 0 ? (
-        <p className="px-2 py-3 text-sm text-muted">No matches.</p>
+        <p className="px-2.5 py-3 text-sm text-muted">No matching vehicles or drivers.</p>
       ) : null}
     </div>
   );
@@ -384,57 +390,269 @@ export function AppShell({ user }: { user: SessionUser }) {
   }
 
   return (
-    <div className="box-border flex h-screen flex-col overflow-hidden bg-canvas">
-      {/* Top Tier 1: Brand + 3 Module Switcher Tabs + Global Search & User Bar */}
-      <header className="relative z-40 shrink-0 border-b border-line bg-sidebar">
-        <div className="flex min-h-[68px] flex-wrap items-center justify-between gap-2 px-3 sm:px-5">
-          <div className="flex min-h-[68px] items-center gap-2 sm:gap-4">
-            <button
-              type="button"
-              className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-md text-white hover:bg-sidebar-active lg:hidden"
-              aria-label="Toggle module menu"
-              onClick={() => setMobileOpen((v) => !v)}
-            >
-              {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-            </button>
+    <div className="box-border flex h-[100dvh] min-h-[100dvh] w-full flex-col overflow-hidden bg-canvas">
+      {/* Primary Command Band (Steel Hull #202B3A, matches AxetPro mark flush) */}
+      <header className="relative z-40 shrink-0">
+        <div className="bg-sidebar text-white">
+          <div className="mx-auto flex h-[58px] max-w-[1440px] items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6 lg:px-8">
+            <div className="flex h-full min-w-0 items-center gap-2 sm:gap-4 lg:gap-5">
+              <button
+                type="button"
+                className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-[6px] text-white/90 transition-[transform,background-color] duration-150 ease-out hover:bg-sidebar-active active:scale-[0.96] lg:hidden"
+                aria-label="Toggle navigation menu"
+                aria-expanded={mobileOpen}
+                onClick={() => setMobileOpen((v) => !v)}
+              >
+                <SwapIcon
+                  active={mobileOpen}
+                  className="h-5 w-5"
+                  idleIcon={<Menu className="h-5 w-5" strokeWidth={1.75} />}
+                  activeIcon={<X className="h-5 w-5" strokeWidth={1.75} />}
+                />
+              </button>
 
-            <Link
-              to="/dashboard"
-              className="flex items-center rounded-md px-1 py-1.5"
-              aria-label="AxetPro Dashboard"
-            >
-              <img src="/logos/logo-dark.svg" alt="AxetPro" className="h-10 w-auto" />
-            </Link>
+              <Link
+                to="/dashboard"
+                className="flex shrink-0 items-center rounded-md py-1"
+                aria-label="AxetPro Dashboard"
+              >
+                <img src="/logos/logo-dark.svg" alt="AxetPro" className="h-7 w-auto sm:h-9" />
+              </Link>
 
-            {/* Top Module Switcher Tabs (Fleet | HR | Equipment) */}
-            <nav className="flex items-end gap-1 self-end pt-2" aria-label="Platform Modules">
-              {moduleTabs.map((tab) => {
-                const isSelected = currentTab?.key === tab.key;
-                const Icon = tab.icon;
-                return (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    onClick={() => handleSelectModule(tab)}
-                    className={cn(
-                      "inline-flex cursor-pointer items-center gap-2 rounded-t-md border-t border-x px-4 py-2.5 text-xs font-semibold transition-colors duration-150 sm:text-sm",
-                      isSelected
-                        ? "border-line bg-card text-brand-deep"
-                        : "border-transparent bg-transparent text-sidebar-muted hover:bg-sidebar-active hover:text-white",
-                    )}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>{tab.label}</span>
-                  </button>
-                );
-              })}
-            </nav>
+              <span className="hidden h-5 w-px bg-white/15 md:block" aria-hidden="true" />
+
+              {/* Module Switcher: Fleet Management, Human Resources (HR), Equipment Management */}
+              <nav className="hidden h-full items-stretch gap-1 md:flex" aria-label="Platform modules">
+                {moduleTabs.map((tab) => {
+                  const isSelected = currentTab?.key === tab.key;
+                  const Icon = tab.icon;
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => handleSelectModule(tab)}
+                      aria-current={isSelected ? "page" : undefined}
+                      className={cn(
+                        "relative inline-flex cursor-pointer items-center gap-2 px-3.5 text-[13px] font-medium transition-colors duration-150",
+                        isSelected
+                          ? "bg-sidebar-active/90 text-white"
+                          : "text-sidebar-muted hover:bg-white/5 hover:text-white",
+                      )}
+                    >
+                      <Icon
+                        className={cn("h-4 w-4 shrink-0", isSelected ? "text-[#5EEAD4]" : "text-sidebar-muted")}
+                        strokeWidth={isSelected ? 2 : 1.5}
+                        aria-hidden="true"
+                      />
+                      <span className="hidden xl:inline">{tab.label}</span>
+                      <span className="xl:hidden">{tab.shortLabel}</span>
+                      {isSelected ? (
+                        <span className="absolute right-0 bottom-0 left-0 h-[3px] bg-brand" aria-hidden="true" />
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </nav>
+            </div>
+
+            {/* Right Global Controls */}
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <form onSubmit={onSearch} className="relative hidden w-48 lg:block xl:w-64">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-sidebar-muted"
+                  aria-hidden="true"
+                />
+                <input
+                  value={query}
+                  onChange={(event) => {
+                    setQuery(event.target.value);
+                    setPanel("search");
+                  }}
+                  onFocus={() => setPanel("search")}
+                  onBlur={() => {
+                    window.setTimeout(() => setPanel((current) => (current === "search" ? null : current)), 180);
+                  }}
+                  placeholder="Search plate or driver"
+                  aria-label="Search plate or driver"
+                  className="h-9 w-full rounded-md border border-white/15 bg-white/8 pe-3 ps-8 text-xs text-white outline-none transition-[border-color,background-color] duration-150 placeholder:text-sidebar-muted/85 focus:border-[#5EEAD4] focus:bg-white/14"
+                />
+                {panel === "search" && term.length >= 2 ? <SearchResults search={search} /> : null}
+              </form>
+
+              <div className="relative">
+                <button
+                  type="button"
+                  className="relative inline-flex h-9 min-w-9 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-white/15 bg-white/6 px-2.5 text-white/90 transition-[transform,background-color,color] duration-150 ease-out hover:bg-white/12 hover:text-white active:scale-[0.96]"
+                  aria-label="Open alerts"
+                  aria-expanded={panel === "alerts"}
+                  onClick={() => setPanel((current) => (current === "alerts" ? null : "alerts"))}
+                >
+                  <Bell className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  {openAlerts.length > 0 ? (
+                    <span className="rounded-[4px] bg-accent px-1.5 py-0.5 text-[11px] leading-none font-semibold text-white tabular-nums">
+                      {openAlerts.length > 9 ? "9+" : openAlerts.length}
+                    </span>
+                  ) : null}
+                </button>
+                {panel === "alerts" ? (
+                  <div className="menu-pop elevation-popover fixed inset-x-3 top-[64px] z-50 max-h-[calc(100dvh-80px)] overflow-y-auto rounded-[12px] bg-card p-1.5 text-ink sm:absolute sm:inset-x-auto sm:top-11 sm:right-0 sm:w-80">
+                    <div className="flex items-center justify-between border-b border-line px-2.5 pb-2 pt-1.5">
+                      <p className="text-xs font-semibold text-ink">Open alerts</p>
+                      <span className="text-xs text-muted tabular-nums">{openAlerts.length}</span>
+                    </div>
+                    {alerts.isLoading ? <p className="px-2.5 py-3 text-sm text-muted">Loading alerts...</p> : null}
+                    {alerts.isError ? <p className="px-2.5 py-3 text-sm text-status-danger">Could not load alerts.</p> : null}
+                    {alerts.data && openAlerts.length === 0 ? <p className="px-2.5 py-3 text-sm text-muted">No open alerts right now.</p> : null}
+                    <ul className="mt-1 divide-y divide-line/60">
+                      {openAlerts.slice(0, 5).map((alert) => (
+                        <li key={alert.id} className="px-2.5 py-2 text-xs leading-5 text-ink">
+                          <p className="line-clamp-2">{alert.message}</p>
+                        </li>
+                      ))}
+                    </ul>
+                    <Link to="/alerts" className="mt-1 block rounded-[6px] border-t border-line px-2.5 pt-2 pb-1.5 text-xs font-medium text-brand-deep transition-colors duration-150 hover:bg-brand-soft">
+                      View all alerts
+                    </Link>
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="relative">
+                <button
+                  type="button"
+                  className="flex h-9 cursor-pointer items-center gap-2 rounded-[6px] border border-white/15 bg-white/6 ps-1.5 pe-2.5 text-white transition-[transform,background-color] duration-150 ease-out hover:bg-white/12 active:scale-[0.96]"
+                  aria-label="Account menu"
+                  aria-expanded={panel === "account"}
+                  onClick={() => setPanel((current) => (current === "account" ? null : "account"))}
+                >
+                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-[4px] bg-brand text-[11px] font-semibold text-white">
+                    {initials(user.name)}
+                  </span>
+                  <span className="hidden max-w-[7.5rem] truncate text-xs font-medium text-white/95 lg:block">
+                    {user.name}
+                  </span>
+                </button>
+                {panel === "account" ? (
+                  <div className="menu-pop elevation-popover fixed inset-x-3 top-[64px] z-50 rounded-[12px] bg-card p-1.5 text-ink sm:absolute sm:inset-x-auto sm:top-11 sm:right-0 sm:w-56">
+                    <div className="border-b border-line px-2.5 py-2">
+                      <p className="truncate text-sm font-semibold text-ink">{user.name}</p>
+                      <p className="truncate text-xs text-muted">{user.email ?? roleLabel(user.role)}</p>
+                    </div>
+                    <div className="py-1">
+                      <Link to="/settings" className="block rounded-[6px] px-2.5 py-1.5 text-sm text-ink transition-colors duration-150 hover:bg-brand-soft">
+                        Settings
+                      </Link>
+                      {user.role === "super_admin" ? (
+                        <Link to="/platform" className="block rounded-[6px] px-2.5 py-1.5 text-sm text-ink transition-colors duration-150 hover:bg-brand-soft">
+                          Companies
+                        </Link>
+                      ) : null}
+                      <button
+                        type="button"
+                        className="flex w-full cursor-pointer items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-start text-sm text-ink transition-colors duration-150 hover:bg-brand-soft"
+                        onClick={toggleTheme}
+                      >
+                        <SwapIcon
+                          active={theme === "dark"}
+                          idleIcon={<Moon className="h-4 w-4 text-muted" strokeWidth={1.5} />}
+                          activeIcon={<Sun className="h-4 w-4 text-muted" strokeWidth={1.5} />}
+                        />
+                        {theme === "dark" ? "Light theme" : "Dark theme"}
+                      </button>
+                    </div>
+                    <div className="border-t border-line pt-1.5">
+                      <button
+                        type="button"
+                        className="elevation-control flex h-8 w-full cursor-pointer items-center justify-center gap-2 rounded-[6px] bg-card px-2 text-xs font-medium text-ink transition-[transform,background-color] duration-150 ease-out hover:bg-canvas active:scale-[0.96] disabled:opacity-60"
+                        disabled={signingOut}
+                        onClick={signOut}
+                      >
+                        <LogOut className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        {signingOut ? "Signing out..." : "Sign out"}
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+
+              {currentTab ? (
+                <Link
+                  to={currentTab.ctaTo}
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[6px] bg-brand ps-2.5 pe-3 text-xs font-medium text-white shadow-[0_1px_2px_oklch(0_0_0/0.2)] transition-[transform,background-color] duration-150 ease-out hover:bg-brand-strong active:scale-[0.96]"
+                >
+                  <Plus className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                  <span className="hidden sm:inline">{currentTab.ctaLabel}</span>
+                </Link>
+              ) : null}
+            </div>
           </div>
+        </div>
 
-          {/* Right Global Controls: Search, Alerts, Settings, Account, Quick Action */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5">
-            <form onSubmit={onSearch} className="relative hidden w-56 xl:w-72 md:block">
-              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-muted" aria-hidden="true" />
+        {/* Sub-Navigation Strip (Desktop) */}
+        {currentTab ? (
+          <div className="hidden border-b border-line bg-card lg:block">
+            <div className="mx-auto flex h-11 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+              <nav className="flex h-full min-w-0 items-center gap-1 overflow-x-auto" aria-label={`${currentTab.label} navigation`}>
+                {currentTab.groups.map((group, groupIndex) => (
+                  <div key={group.id} className="flex h-full items-center">
+                    {groupIndex > 0 ? <span className="mx-2 h-4 w-px shrink-0 bg-line" aria-hidden="true" /> : null}
+                    <div className="flex h-full items-center gap-0.5">
+                      {group.items.map((item) => {
+                        const Icon = item.icon;
+                        const active = isNavItemActive(item, location.pathname, location.search);
+                        return (
+                          <Link
+                            key={item.to}
+                            to={item.to}
+                            aria-current={active ? "page" : undefined}
+                            className={cn(
+                              "relative inline-flex h-full shrink-0 items-center gap-1.5 px-2.5 text-[13px] whitespace-nowrap transition-colors duration-150",
+                              active
+                                ? "font-semibold text-ink"
+                                : "font-normal text-muted hover:text-ink",
+                            )}
+                          >
+                            <Icon
+                              className={cn("h-3.5 w-3.5 shrink-0", active ? "text-brand" : "text-muted")}
+                              strokeWidth={active ? 2 : 1.5}
+                              aria-hidden="true"
+                            />
+                            <span>{item.label}</span>
+                            {item.badgeCount && item.badgeCount > 0 ? (
+                              <span className="rounded-sm bg-brand-soft px-1.5 py-0.5 text-[11px] leading-none font-semibold text-brand-deep tabular-nums">
+                                {item.badgeCount > 9 ? "9+" : item.badgeCount}
+                              </span>
+                            ) : null}
+                            {active ? (
+                              <span className="absolute right-2 bottom-0 left-2 h-[2px] bg-brand" aria-hidden="true" />
+                            ) : null}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </nav>
+
+              {user.companyName ? (
+                <span className="hidden shrink-0 text-xs text-muted xl:inline">
+                  {user.companyName}
+                </span>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+
+        {/* Mobile & Tablet Drawer Navigation */}
+        {mobileOpen && currentTab ? (
+          <div className="max-h-[calc(100dvh-58px)] overflow-y-auto border-b border-line bg-card px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-md sm:px-6 lg:hidden">
+            {/* Mobile & Tablet Global Search */}
+            <form onSubmit={onSearch} className="relative mb-3">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
               <input
                 value={query}
                 onChange={(event) => {
@@ -442,161 +660,64 @@ export function AppShell({ user }: { user: SessionUser }) {
                   setPanel("search");
                 }}
                 onFocus={() => setPanel("search")}
-                onBlur={() => {
-                  window.setTimeout(() => setPanel((current) => (current === "search" ? null : current)), 180);
-                }}
-                placeholder="Search plate or driver..."
+                placeholder="Search plate or driver"
                 aria-label="Search plate or driver"
-                className="h-8 w-full rounded-md border border-line bg-card pe-3 ps-8 text-xs text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/30"
+                className="h-10 w-full rounded-[6px] border border-line bg-canvas pe-3 ps-9 text-sm text-ink outline-none placeholder:text-muted focus:border-brand focus:bg-card focus:ring-2 focus:ring-brand/25"
               />
               {panel === "search" && term.length >= 2 ? <SearchResults search={search} /> : null}
             </form>
 
-            <div className="relative">
-              <button
-                type="button"
-                className="relative grid h-8 w-8 place-items-center rounded-md border border-line bg-card text-ink hover:bg-brand-soft"
-                aria-label="Open alerts"
-                aria-expanded={panel === "alerts"}
-                onClick={() => setPanel((current) => (current === "alerts" ? null : "alerts"))}
-              >
-                <Bell className="h-4 w-4" />
-                {openAlerts.length > 0 ? <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-brand" /> : null}
-              </button>
-              {panel === "alerts" ? (
-                <div className="absolute top-10 right-0 z-50 w-72 rounded-lg border border-line bg-card p-2 shadow-[0_8px_24px_rgba(20,40,30,0.12)] sm:w-80">
-                  <p className="px-2 py-1.5 text-xs font-semibold tracking-wide text-muted uppercase">Open alerts ({openAlerts.length})</p>
-                  {alerts.isLoading ? <p className="px-2 py-3 text-sm text-muted">Loading alerts...</p> : null}
-                  {alerts.isError ? <p className="px-2 py-3 text-sm text-status-danger">Could not load alerts.</p> : null}
-                  {alerts.data && openAlerts.length === 0 ? <p className="px-2 py-3 text-sm text-muted">No open alerts.</p> : null}
-                  <ul>
-                    {openAlerts.slice(0, 5).map((alert) => (
-                      <li key={alert.id} className="rounded-md px-2 py-1.5 text-xs text-ink hover:bg-brand-soft">
-                        <p className="line-clamp-2">{alert.message}</p>
-                      </li>
-                    ))}
-                  </ul>
-                  <Link to="/alerts" className="mt-1 block rounded-md px-2 py-1.5 text-xs font-semibold text-brand-deep hover:bg-brand-soft">
-                    View all alerts
-                  </Link>
-                </div>
-              ) : null}
-            </div>
-
-            <div className="relative">
-              <button
-                type="button"
-                className="flex items-center gap-2 rounded-md border border-line bg-card px-2 py-1 hover:bg-brand-soft"
-                aria-label="Account menu"
-                aria-expanded={panel === "account"}
-                onClick={() => setPanel((current) => (current === "account" ? null : "account"))}
-              >
-                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-brand-deep text-[11px] font-semibold text-white">
-                  {initials(user.name)}
-                </span>
-                <span className="hidden text-start lg:block">
-                  <span className="block max-w-[8rem] truncate text-xs font-semibold text-ink">{user.name}</span>
-                </span>
-              </button>
-              {panel === "account" ? (
-                <div className="absolute top-10 right-0 z-50 w-56 rounded-lg border border-line bg-card p-2 shadow-[0_8px_24px_rgba(20,40,30,0.12)]">
-                  <div className="border-b border-line px-2 py-2">
-                    <p className="truncate text-sm font-semibold text-ink">{user.name}</p>
-                    <p className="truncate text-xs text-muted">{user.email ?? roleLabel(user.role)}</p>
-                  </div>
-                  <Link to="/settings" className="mt-1 block rounded-md px-2 py-1.5 text-sm text-ink hover:bg-brand-soft">
-                    Settings
-                  </Link>
-                  {user.role === "super_admin" ? (
-                    <Link to="/platform" className="block rounded-md px-2 py-1.5 text-sm text-ink hover:bg-brand-soft">
-                      Platform Companies
-                    </Link>
-                  ) : null}
+            <div className="mb-3 grid grid-cols-3 gap-1.5 md:hidden">
+              {moduleTabs.map((tab) => {
+                const isSelected = currentTab.key === tab.key;
+                const Icon = tab.icon;
+                return (
                   <button
+                    key={tab.key}
                     type="button"
-                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-sm text-ink hover:bg-brand-soft"
-                    onClick={toggleTheme}
+                    onClick={() => handleSelectModule(tab)}
+                    className={cn(
+                      "flex cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border px-2 py-2 text-xs font-medium transition-[transform,background-color] duration-150 ease-out active:scale-[0.96]",
+                      isSelected
+                        ? "border-brand bg-brand-soft text-brand-deep"
+                        : "border-line bg-card text-muted",
+                    )}
                   >
-                    {theme === "dark" ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
-                    {theme === "dark" ? "Light theme" : "Dark theme"}
+                    <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={isSelected ? 2 : 1.5} aria-hidden="true" />
+                    <span className="truncate">{tab.shortLabel}</span>
                   </button>
-                  <button
-                    type="button"
-                    className="mt-1 flex h-8 w-full items-center justify-center gap-2 rounded-md border border-line px-2 text-xs font-medium text-ink hover:bg-canvas disabled:opacity-60"
-                    disabled={signingOut}
-                    onClick={signOut}
-                  >
-                    <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                    {signingOut ? "Signing out..." : "Sign out"}
-                  </button>
-                </div>
-              ) : null}
+                );
+              })}
             </div>
-
-            {currentTab ? (
-              <Link
-                to={currentTab.ctaTo}
-                className="inline-flex h-8 items-center justify-center rounded-md bg-brand px-3 text-xs font-semibold text-white transition-colors duration-150 hover:bg-brand-strong"
-              >
-                {currentTab.ctaLabel}
-              </Link>
-            ) : null}
-          </div>
-        </div>
-
-        {/* Tier 2: ERP Module Ribbon Bar (Shows Options Within the Selected Module) */}
-        {currentTab ? (
-          <div
-            className={cn(
-              "border-t border-line bg-card px-3 py-1.5 sm:px-5",
-              mobileOpen ? "block" : "hidden lg:block",
-            )}
-          >
-            <div className="flex flex-wrap items-stretch gap-3 overflow-x-auto">
-              {currentTab.groups.map((group, groupIndex) => (
-                <div
-                  key={group.id}
-                  className={cn(
-                    "flex flex-col justify-between pe-3",
-                    groupIndex < currentTab.groups.length - 1 && "border-r border-line",
-                  )}
-                >
-                  <div className="flex items-center gap-1">
+            <div className="space-y-3">
+              {currentTab.groups.map((group) => (
+                <div key={group.id}>
+                  <p className="mb-1 px-2 text-xs font-medium text-muted">{group.label}</p>
+                  <div className="grid grid-cols-1 gap-1 min-[400px]:grid-cols-2 sm:grid-cols-3">
                     {group.items.map((item) => {
                       const Icon = item.icon;
-                      const active = isRibbonItemActive(item, location.pathname, location.search);
+                      const active = isNavItemActive(item, location.pathname, location.search);
                       return (
                         <Link
                           key={item.to}
                           to={item.to}
                           className={cn(
-                            "group relative flex min-w-[78px] flex-col items-center justify-center gap-1 rounded-md px-2.5 py-1.5 text-center transition-colors duration-150",
+                            "flex items-center gap-2 rounded-[6px] px-2.5 py-2 text-sm transition-colors duration-150",
                             active
-                              ? "bg-brand-soft font-semibold text-brand ring-1 ring-brand/20"
-                              : "text-muted hover:bg-brand-soft/60 hover:text-ink",
+                              ? "bg-brand-soft font-medium text-brand-deep"
+                              : "text-ink hover:bg-canvas",
                           )}
                         >
-                          <span className="relative">
-                            <Icon
-                              className={cn(
-                                "h-5 w-5 transition-transform duration-150 group-hover:scale-105",
-                                active ? "text-brand-deep" : "text-ink/80",
-                              )}
-                              aria-hidden="true"
-                            />
-                            {item.badgeCount && item.badgeCount > 0 ? (
-                              <span className="absolute -top-1.5 -right-2.5 grid h-4 min-w-4 place-items-center rounded-md bg-brand px-1 text-[10px] font-bold text-white">
-                                {item.badgeCount > 9 ? "9+" : item.badgeCount}
-                              </span>
-                            ) : null}
-                          </span>
-                          <span className="text-[11px] leading-tight whitespace-nowrap">{item.label}</span>
+                          <Icon className="h-4 w-4 shrink-0 text-muted" strokeWidth={active ? 2 : 1.5} aria-hidden="true" />
+                          <span className="truncate">{item.label}</span>
+                          {item.badgeCount && item.badgeCount > 0 ? (
+                            <span className="ms-auto rounded-[4px] bg-brand px-1.5 py-0.5 text-[10px] font-semibold text-white tabular-nums">
+                              {item.badgeCount > 9 ? "9+" : item.badgeCount}
+                            </span>
+                          ) : null}
                         </Link>
                       );
                     })}
-                  </div>
-                  <div className="mt-1 border-t border-line/60 pt-0.5 text-center text-[10px] font-medium tracking-wider text-muted uppercase">
-                    {group.caption}
                   </div>
                 </div>
               ))}
@@ -609,8 +730,10 @@ export function AppShell({ user }: { user: SessionUser }) {
         <button type="button" className="fixed inset-0 z-30 cursor-default" aria-label="Close panel" onClick={() => setPanel(null)} />
       ) : null}
 
-      <main key={`${location.pathname}${location.search}`} className="page-enter min-h-0 flex-1 overflow-y-auto bg-canvas px-4 py-5 sm:px-6 lg:px-8">
-        <Outlet />
+      <main key={`${location.pathname}${location.search}`} className="page-enter min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-canvas">
+        <div className="mx-auto w-full max-w-[1440px] px-3 py-3.5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-6 lg:px-8">
+          <Outlet />
+        </div>
       </main>
     </div>
   );

@@ -18,6 +18,7 @@ body {
   background: var(--color-canvas);
   color: var(--color-ink);
   font-family: var(--font-sans);
+  line-height: 1.5;
   caret-color: var(--color-brand);
   -webkit-font-smoothing: antialiased;
 }
@@ -48,7 +49,142 @@ textarea {
   outline-offset: 2px;
 }
 
-@keyframes rise {
+:root {
+  --motion-fast: 140ms;
+  --motion-normal: 220ms;
+  --motion-slow: 260ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-icon: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* Layered transparent shadows for elevation (pure neutral alpha, no tinted edge dirt) */
+.elevation-control {
+  box-shadow:
+    0 0 0 1px oklch(0 0 0 / 0.1),
+    0 1px 2px oklch(0 0 0 / 0.05);
+}
+
+.elevation-control:hover:not(:disabled) {
+  box-shadow:
+    0 0 0 1px oklch(0 0 0 / 0.16),
+    0 2px 4px oklch(0 0 0 / 0.06);
+}
+
+.elevation-card {
+  box-shadow:
+    0 0 0 1px oklch(0 0 0 / 0.07),
+    0 1px 2px oklch(0 0 0 / 0.04),
+    0 4px 10px oklch(0 0 0 / 0.03);
+}
+
+.elevation-popover {
+  box-shadow:
+    0 0 0 1px oklch(0 0 0 / 0.08),
+    0 4px 12px oklch(0 0 0 / 0.08),
+    0 16px 32px oklch(0 0 0 / 0.08);
+}
+
+html.dark .elevation-control {
+  box-shadow:
+    0 0 0 1px oklch(1 0 0 / 0.14),
+    0 1px 2px oklch(0 0 0 / 0.3);
+}
+
+html.dark .elevation-control:hover:not(:disabled) {
+  box-shadow:
+    0 0 0 1px oklch(1 0 0 / 0.22),
+    0 2px 6px oklch(0 0 0 / 0.38);
+}
+
+html.dark .elevation-card {
+  box-shadow:
+    0 0 0 1px oklch(1 0 0 / 0.09),
+    0 2px 6px oklch(0 0 0 / 0.28);
+}
+
+html.dark .elevation-popover {
+  box-shadow:
+    0 0 0 1px oklch(1 0 0 / 0.11),
+    0 8px 24px oklch(0 0 0 / 0.48),
+    0 20px 40px oklch(0 0 0 / 0.36);
+}
+
+/* Consistent pure neutral image outline */
+.img-outline {
+  outline: 1px solid oklch(0 0 0 / 0.1);
+  outline-offset: -1px;
+}
+
+html.dark .img-outline {
+  outline-color: oklch(1 0 0 / 0.1);
+}
+
+/* Contextual icon crossfade: scale 0.25 -> 1, opacity 0 -> 1, blur 4px -> 0px */
+.icon-swap-layer {
+  transition-property: opacity, transform, filter;
+  transition-duration: 240ms;
+  transition-timing-function: var(--ease-icon);
+}
+
+.icon-swap-layer[data-shown="true"] {
+  opacity: 1;
+  transform: scale(1);
+  filter: blur(0px);
+}
+
+.icon-swap-layer[data-shown="false"] {
+  opacity: 0;
+  transform: scale(0.25);
+  filter: blur(4px);
+}
+
+/* Interruptible collapsible panel with subtle fixed translateY exit */
+.reveal-grid {
+  display: grid;
+  transition-property: grid-template-rows, opacity, transform;
+  transition-duration: 220ms;
+  transition-timing-function: ease-out;
+}
+
+.reveal-grid[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.reveal-grid[data-open="false"] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translateY(-4px);
+  pointer-events: none;
+}
+
+.reveal-grid[data-instant="true"] {
+  transition-duration: 0ms;
+}
+
+@keyframes page-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes stagger-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes menu-pop {
   from {
     opacity: 0;
     transform: translateY(4px);
@@ -59,34 +195,54 @@ textarea {
   }
 }
 
-.page-enter {
-  animation: rise 220ms ease-out;
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
-.admin-shell {
-  --sidebar-width: 240px;
+@keyframes backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
-.admin-shell[data-collapsed="true"] {
-  --sidebar-width: 76px;
+@keyframes shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: 0 0; }
 }
 
-@media (min-width: 1024px) {
-  .admin-shell {
-    display: grid;
-    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
-    transition: grid-template-columns 300ms ease-out;
-  }
+.page-enter,
+.login-card {
+  animation: page-fade var(--motion-normal) var(--ease-out);
+}
 
-  .admin-shell > aside {
-    width: var(--sidebar-width);
-    transition: width 300ms ease-out, transform 300ms ease-out;
-  }
+.stagger-enter {
+  animation: stagger-in var(--motion-slow) var(--ease-out) both;
+  animation-delay: calc(var(--stagger-index, 0) * 90ms);
+}
 
-  .admin-main {
-    min-height: 0;
-    height: 100%;
-  }
+.menu-pop {
+  transform-origin: top right;
+  animation: menu-pop var(--motion-fast) var(--ease-out);
+}
+
+.dialog-backdrop {
+  animation: backdrop-in var(--motion-normal) var(--ease-out);
+}
+
+.dialog-panel {
+  animation: dialog-in var(--motion-normal) var(--ease-out);
+}
+
+.skeleton {
+  background: linear-gradient(90deg, var(--color-line) 0%, color-mix(in srgb, var(--color-card) 55%, var(--color-line)) 45%, var(--color-line) 100%);
+  background-size: 220% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

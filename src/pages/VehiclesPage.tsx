@@ -1253,12 +1253,12 @@ function Dialog({ title, onClose, children }: { title: string; onClose: () => vo
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-3 sm:items-center sm:p-6" onMouseDown={onClose}>
+    <div className="dialog-backdrop fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-3 sm:items-center sm:p-6" onMouseDown={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="max-h-[min(92vh,900px)] w-full max-w-4xl overflow-y-auto rounded-lg border border-line bg-card p-4 shadow-[0_16px_40px_rgba(17,22,16,0.16)] sm:p-5"
+        className="dialog-panel max-h-[min(92vh,900px)] w-full max-w-4xl overflow-y-auto rounded-lg border border-line bg-card p-4 shadow-[0_16px_40px_rgba(17,22,16,0.16)] sm:p-5"
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">

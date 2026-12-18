@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { Users } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
+import { ProportionalBar } from "../components/Charts";
 import { DateField } from "../components/DateField";
 import {
   Badge,
@@ -21,6 +22,8 @@ import {
   linkClass,
 } from "../components/ui";
 import { ApiError, api, download } from "../lib/api";
+import { cn } from "../lib/cn";
+import { formatDate } from "../lib/format";
 import { transliterateNameToArabic } from "../lib/transliterateName";
 
 type StatusObj = { code: string; label: string };
@@ -171,28 +174,139 @@ export function HrDashboardPage() {
   const probationEndingSoon = d.probationEndingSoon ?? [];
   const contractsEndingSoon = d.contractsEndingSoon ?? [];
 
+  const totalHeadcount = d.totalHeadcount ?? 0;
+  const activeCount = byStatus.active ?? 0;
+  const probationCount = byStatus.probation ?? 0;
+  const onLeaveCount = byStatus.on_leave ?? 0;
+  const urgentDocs = (windows.expired ?? 0) + (windows.within30Days ?? 0);
+  const maxNationality = Math.max(1, ...byNationality.map((row) => row.count));
+  const lookupKindLabel: Record<string, string> = {
+    department: "Department",
+    branch: "Branch",
+    job_title: "Job title",
+  };
+  const safeDate = (val?: string | null) => {
+    if (!val) return "-";
+    return formatDate(val) || val;
+  };
+
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="HR Dashboard"
-        description="Employee headcount, compliance document expiries, probation periods, and employment contracts."
-      >
-        <Button variant="secondary" type="button" onClick={() => setShowLookups((v) => !v)}>
-          {showLookups ? "Hide HR Lookups" : "Departments & Lookups"}
-        </Button>
-        <Link
-          to="/hr/employees"
-          className="inline-flex h-10 items-center justify-center rounded-md bg-brand px-3.5 text-sm font-medium text-white hover:bg-brand-strong"
-        >
-          View Employees
-        </Link>
-      </PageHeader>
+      <h1 className="sr-only">Human Resources Dashboard</h1>
+
+      {/* Split Architectural Workforce Command Surface */}
+      <section className="overflow-hidden rounded-lg border border-line bg-card">
+        <div className="flex flex-col lg:flex-row">
+          <div className="flex flex-col justify-between bg-sidebar p-4 text-white sm:p-5 lg:w-[300px] lg:shrink-0 xl:w-[340px] xl:p-6">
+            <div>
+              <p className="text-xs font-medium text-sidebar-muted">Human Resources (HR)</p>
+              <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <p className="font-display text-4xl leading-none font-semibold tracking-tight tabular-nums sm:text-5xl">
+                  {totalHeadcount.toLocaleString("en-US")}
+                </p>
+                <span className="text-sm text-sidebar-muted">employees</span>
+              </div>
+
+              <div className="mt-5">
+                <div className="mb-1.5 flex items-center justify-between text-xs text-sidebar-muted tabular-nums">
+                  <span>Workforce status</span>
+                  <span className="font-medium text-white">
+                    {totalHeadcount > 0 ? `${Math.round((activeCount / totalHeadcount) * 100)}% active` : "No records"}
+                  </span>
+                </div>
+                <ProportionalBar
+                  label="Workforce status mix"
+                  className="bg-white/12"
+                  segments={[
+                    { key: "active", label: "Active", value: activeCount, color: "#2DD4BF" },
+                    { key: "probation", label: "Probation", value: probationCount, color: "#D49174" },
+                    { key: "leave", label: "On leave", value: onLeaveCount, color: "#94A3B8" },
+                  ]}
+                />
+              </div>
+            </div>
+
+            <div className="mt-6 grid grid-cols-3 gap-3 border-t border-white/12 pt-4 tabular-nums">
+              <div>
+                <p className="text-xs text-sidebar-muted">Active</p>
+                <p className="mt-0.5 font-display text-xl font-semibold">{activeCount.toLocaleString("en-US")}</p>
+              </div>
+              <div>
+                <p className="text-xs text-sidebar-muted">Probation</p>
+                <p className="mt-0.5 font-display text-xl font-semibold">{probationCount.toLocaleString("en-US")}</p>
+              </div>
+              <div>
+                <p className="text-xs text-sidebar-muted">On leave</p>
+                <p className="mt-0.5 font-display text-xl font-semibold">{onLeaveCount.toLocaleString("en-US")}</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex min-w-0 flex-1 flex-col justify-between">
+            <div className="grid flex-1 divide-y divide-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+              <div className="p-4 sm:p-5 xl:p-6">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-medium text-muted">Documents due in 30 days</p>
+                  <Link to="/hr/employees?expiring=30" className="shrink-0 text-xs font-medium text-brand-deep hover:underline">
+                    Review list
+                  </Link>
+                </div>
+                <p
+                  className={cn(
+                    "mt-2 font-display text-2xl leading-tight font-semibold tracking-tight tabular-nums xl:text-3xl",
+                    urgentDocs > 0 ? "text-status-danger" : "text-ink",
+                  )}
+                >
+                  {urgentDocs.toLocaleString("en-US")}
+                </p>
+                <p className="mt-1.5 text-xs text-muted tabular-nums">
+                  {windows.expired ?? 0} expired, {windows.within30Days ?? 0} expiring soon
+                </p>
+              </div>
+
+              <div className="p-4 sm:p-5 xl:p-6">
+                <p className="text-xs font-medium text-muted">Probation ending in 30 days</p>
+                <p className="mt-2 font-display text-2xl leading-tight font-semibold tracking-tight text-ink tabular-nums xl:text-3xl">
+                  {probationEndingSoon.length.toLocaleString("en-US")}
+                </p>
+                <p className="mt-1.5 text-xs text-muted">Employees approaching confirmation</p>
+              </div>
+
+              <div className="p-4 sm:p-5 xl:p-6">
+                <p className="text-xs font-medium text-muted">Contracts ending in 60 days</p>
+                <p className="mt-2 font-display text-2xl leading-tight font-semibold tracking-tight text-ink tabular-nums xl:text-3xl">
+                  {contractsEndingSoon.length.toLocaleString("en-US")}
+                </p>
+                <p className="mt-1.5 text-xs text-muted">Fixed-term renewals upcoming</p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-canvas/60 px-4 py-3 sm:px-5 xl:px-6">
+              <p className="text-xs text-muted tabular-nums">
+                Compliance horizon: <span className="font-medium text-ink">{windows.within60Days ?? 0}</span> due in 60 days,{" "}
+                <span className="font-medium text-ink">{windows.within90Days ?? 0}</span> due in 90 days.
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button variant="secondary" type="button" className="h-8 min-h-8 px-3 text-xs" onClick={() => setShowLookups((v) => !v)}>
+                  {showLookups ? "Hide departments" : "Departments and lookups"}
+                </Button>
+                <Link
+                  to="/hr/employees"
+                  className="inline-flex h-8 items-center justify-center rounded-md bg-brand px-3 text-xs font-medium text-white hover:bg-brand-strong"
+                >
+                  Open employee register
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {showLookups ? (
-        <Panel className="p-4 space-y-4">
-          <h2 className="text-base font-semibold text-ink">Departments, Branches & Job Titles</h2>
+        <Panel className="space-y-4 p-5">
+          <h2 className="font-display text-lg font-semibold text-ink">Departments, branches, and job titles</h2>
           <form
-            className="grid gap-3 sm:grid-cols-4"
+            className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
             onSubmit={(e: FormEvent) => {
               e.preventDefault();
               if (!lookupName.trim()) return;
@@ -214,20 +328,20 @@ export function HrDashboardPage() {
             </Field>
             <div className="flex items-end">
               <Button type="submit" disabled={addLookup.isPending}>
-                {addLookup.isPending ? "Saving..." : "Add Lookup"}
+                {addLookup.isPending ? "Saving..." : "Add lookup"}
               </Button>
             </div>
           </form>
           <DataTable
             columns={["Type", "Name", "Code", "Action"]}
             rows={(lookups.data?.data ?? []).map((item) => [
-              item.kind.replace("_", " ").toUpperCase(),
+              lookupKindLabel[item.kind] ?? item.kind.replace("_", " "),
               item.name,
               item.code || "-",
               <Button
                 key={item.id}
                 variant="ghost"
-                className="h-8 px-2 text-xs text-status-danger"
+                className="h-8 min-h-8 px-2 text-xs text-status-danger"
                 onClick={() => removeLookup.mutate(item.id)}
               >
                 Remove
@@ -237,91 +351,98 @@ export function HrDashboardPage() {
         </Panel>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Panel className="p-4">
-          <p className="text-xs font-medium tracking-wide text-muted uppercase">Total Headcount</p>
-          <p className="mt-2 text-2xl font-semibold text-ink">{d.totalHeadcount ?? 0}</p>
-          <p className="mt-1 text-xs text-muted">
-            Active: {byStatus.active ?? 0} | Probation: {byStatus.probation ?? 0} | On leave: {byStatus.on_leave ?? 0}
-          </p>
-        </Panel>
-        <Panel className="p-4">
-          <p className="text-xs font-medium tracking-wide text-muted uppercase">Docs Expiring (30 Days)</p>
-          <p className="mt-2 text-2xl font-semibold text-status-danger">
-            {(windows.expired ?? 0) + (windows.within30Days ?? 0)}
-          </p>
-          <p className="mt-1 text-xs text-muted">
-            Expired: {windows.expired ?? 0} | 60d: {windows.within60Days ?? 0} | 90d: {windows.within90Days ?? 0}
-          </p>
-        </Panel>
-        <Panel className="p-4">
-          <p className="text-xs font-medium tracking-wide text-muted uppercase">Probation Ending (30d)</p>
-          <p className="mt-2 text-2xl font-semibold text-ink">{probationEndingSoon.length}</p>
-          <p className="mt-1 text-xs text-muted">Employees in final 30 days of probation</p>
-        </Panel>
-        <Panel className="p-4">
-          <p className="text-xs font-medium tracking-wide text-muted uppercase">Contracts Ending (60d)</p>
-          <p className="mt-2 text-2xl font-semibold text-ink">{contractsEndingSoon.length}</p>
-          <p className="mt-1 text-xs text-muted">Fixed-term renewals upcoming</p>
-        </Panel>
-      </div>
+      {/* Main Asymmetric HR Workspace */}
+      <div className="grid items-start gap-6 xl:grid-cols-12">
+        <div className="space-y-6 xl:col-span-8">
+          <div className="space-y-3">
+            <div className="flex items-baseline justify-between gap-3">
+              <div>
+                <h2 className="font-display text-lg font-semibold text-ink">Documents expiring within 90 days</h2>
+                <p className="text-xs text-muted">Iqama, passports, and work compliance renewals</p>
+              </div>
+              <Link to="/hr/employees?expiring=30" className="text-xs font-medium text-brand-deep hover:underline">
+                Filter expiring
+              </Link>
+            </div>
+            <DataTable
+              columns={["Employee", "Document", "Expiry date", "Remaining", "Status"]}
+              rows={upcomingExpiries.map((doc) => [
+                <Link key={doc.id} to={`/hr/employees/${doc.employeeId}`} className={linkClass}>
+                  {doc.employeeName} <span className="text-muted font-normal">({doc.employeeNumber})</span>
+                </Link>,
+                doc.docType,
+                safeDate(doc.expiryDate),
+                `${doc.daysLeft}d`,
+                <Badge key={doc.id} code={doc.status?.code} label={doc.status?.label || "Valid"} />,
+              ])}
+            />
+          </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2 space-y-3">
-          <h2 className="text-base font-semibold text-ink">Documents Expiring Within 90 Days</h2>
-          <DataTable
-            columns={["Employee", "Doc Type", "Expiry Date", "Remaining", "Status"]}
-            rows={upcomingExpiries.map((doc) => [
-              <Link key={doc.id} to={`/hr/employees/${doc.employeeId}`} className={linkClass}>
-                {doc.employeeName} ({doc.employeeNumber})
-              </Link>,
-              doc.docType,
-              doc.expiryDate || "-",
-              `${doc.daysLeft}d`,
-              <Badge key={doc.id} code={doc.status?.code} label={doc.status?.label || "Valid"} />,
-            ])}
-          />
+          <div className="grid gap-6 lg:grid-cols-2">
+            <div className="space-y-3">
+              <h2 className="font-display text-lg font-semibold text-ink">Probation ending within 30 days</h2>
+              <DataTable
+                columns={["Employee", "Department", "Probation end", "Days left"]}
+                rows={probationEndingSoon.map((emp) => [
+                  <Link key={emp.id} to={`/hr/employees/${emp.id}`} className={linkClass}>
+                    {emp.nameEn} <span className="text-muted font-normal">({emp.employeeNumber})</span>
+                  </Link>,
+                  emp.department || "-",
+                  safeDate(emp.probationEndDate),
+                  `${emp.daysLeft}d`,
+                ])}
+              />
+            </div>
+
+            <div className="space-y-3">
+              <h2 className="font-display text-lg font-semibold text-ink">Fixed-term contracts ending in 60 days</h2>
+              <DataTable
+                columns={["Employee", "Position", "End date", "Days left"]}
+                rows={contractsEndingSoon.map((c) => [
+                  <Link key={c.id} to={`/hr/employees/${c.employeeId}`} className={linkClass}>
+                    {c.employeeName} <span className="text-muted font-normal">({c.employeeNumber})</span>
+                  </Link>,
+                  c.position || "-",
+                  safeDate(c.endDate),
+                  `${c.daysLeft}d`,
+                ])}
+              />
+            </div>
+          </div>
         </div>
 
-        <div className="space-y-3">
-          <h2 className="text-base font-semibold text-ink">Headcount by Nationality</h2>
-          <DataTable
-            columns={["Nationality", "Employees"]}
-            rows={byNationality.map((row) => [row.nationality, String(row.count)])}
-          />
-        </div>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className="space-y-3">
-          <h2 className="text-base font-semibold text-ink">Probation Ending Within 30 Days</h2>
-          <DataTable
-            columns={["Employee", "Department", "Probation End", "Days Left"]}
-            rows={probationEndingSoon.map((emp) => [
-              <Link key={emp.id} to={`/hr/employees/${emp.id}`} className={linkClass}>
-                {emp.nameEn} ({emp.employeeNumber})
-              </Link>,
-              emp.department || "-",
-              emp.probationEndDate || "-",
-              `${emp.daysLeft}d`,
-            ])}
-          />
-        </div>
-
-        <div className="space-y-3">
-          <h2 className="text-base font-semibold text-ink">Fixed-Term Contracts Ending Within 60 Days</h2>
-          <DataTable
-            columns={["Employee", "Position", "End Date", "Days Left"]}
-            rows={contractsEndingSoon.map((c) => [
-              <Link key={c.id} to={`/hr/employees/${c.employeeId}`} className={linkClass}>
-                {c.employeeName} ({c.employeeNumber})
-              </Link>,
-              c.position || "-",
-              c.endDate || "-",
-              `${c.daysLeft}d`,
-            ])}
-          />
-        </div>
+        {/* Right Workforce Composition Ledger */}
+        <aside className="rounded-lg border border-line bg-card xl:col-span-4">
+          <div className="border-b border-line px-5 py-3.5">
+            <h2 className="font-display text-lg font-semibold text-ink">Headcount by nationality</h2>
+            <p className="mt-0.5 text-xs text-muted">Distribution across active workforce</p>
+          </div>
+          <div className="p-5">
+            {byNationality.length === 0 ? (
+              <p className="text-sm text-muted">No employee nationality records yet.</p>
+            ) : (
+              <ul className="space-y-3.5 tabular-nums">
+                {byNationality.map((row) => {
+                  const width = Math.round((row.count / maxNationality) * 100);
+                  const share = totalHeadcount > 0 ? Math.round((row.count / totalHeadcount) * 100) : 0;
+                  return (
+                    <li key={row.nationality}>
+                      <div className="mb-1 flex items-baseline justify-between gap-2 text-sm">
+                        <span className="truncate font-medium text-ink">{row.nationality}</span>
+                        <span className="shrink-0 text-xs text-muted">
+                          <span className="font-semibold text-ink">{row.count}</span> ({share}%)
+                        </span>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-sm bg-canvas">
+                        <div className="h-full rounded-sm bg-brand" style={{ width: `${width}%` }} />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </aside>
       </div>
     </div>
   );
@@ -1177,7 +1298,7 @@ export function EmployeeDetailPage() {
           <Panel className="p-5 space-y-4">
             <h2 className="text-base font-semibold text-ink">Sponsorship, Qiwa & Muqeem References</h2>
             {sponsorship ? (
-              <div className="grid gap-3 sm:grid-cols-4 text-sm pb-3 border-b border-line">
+              <div className="grid grid-cols-1 gap-3 border-b border-line pb-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
                 <div>
                   <span className="block text-xs text-muted">Current Sponsor</span>
                   <span className="font-medium text-ink">{sponsorship.sponsorName}</span>

@@ -16,6 +16,36 @@ function useDraw() {
   return ready;
 }
 
+export function ProportionalBar({
+  segments,
+  label,
+  className = "",
+}: {
+  segments: Array<{ key: string; label: string; value: number; color: string }>;
+  label: string;
+  className?: string;
+}) {
+  const shown = segments.filter((segment) => segment.value > 0);
+  const total = shown.reduce((sum, segment) => sum + segment.value, 0);
+
+  if (total === 0) {
+    return <div className={`h-2.5 w-full overflow-hidden rounded-sm bg-line/60 ${className}`} role="img" aria-label={label} />;
+  }
+
+  return (
+    <div className={`flex h-2.5 w-full gap-0.5 overflow-hidden rounded-sm bg-line/40 ${className}`} role="img" aria-label={label}>
+      {shown.map((segment) => (
+        <div
+          key={segment.key}
+          className="h-full first:rounded-l-sm last:rounded-r-sm"
+          style={{ flex: `${segment.value} 1 0`, background: segment.color }}
+          title={`${segment.label}: ${segment.value.toLocaleString("en-US")}`}
+        />
+      ))}
+    </div>
+  );
+}
+
 export function BarChart({ items }: { items: ChartItem[] }) {
   const ready = useDraw();
   const max = Math.max(1, ...items.map((item) => item.value));
@@ -30,13 +60,13 @@ export function BarChart({ items }: { items: ChartItem[] }) {
         const width = Math.round((item.value / max) * 100);
         return (
           <div key={item.label}>
-            <div className="mb-1 flex items-center justify-between gap-3 text-[13px]">
+            <div className="mb-1 flex items-center justify-between gap-3 text-[13px] tabular-nums">
               <span className="text-ink">{item.label}</span>
-              <span className="font-medium text-muted">{item.value}</span>
+              <span className="font-medium text-muted">{item.value.toLocaleString("en-US")}</span>
             </div>
-            <div className="h-2 rounded-md bg-canvas">
+            <div className="h-2 rounded-sm bg-canvas">
               <div
-                className="h-2 rounded-md transition-[width] duration-300 ease-out"
+                className="h-2 rounded-sm transition-[width] duration-300 ease-out"
                 style={{ width: ready ? `${width}%` : "0%", background: item.color }}
                 title={`${item.label}: ${item.value}`}
               />
@@ -89,11 +119,11 @@ export function DonutChart({ items }: { items: ChartItem[] }) {
           return node;
         })}
       </svg>
-      <ul className="w-full space-y-2 text-sm">
+      <ul className="w-full space-y-2 text-sm tabular-nums">
         {shown.map((item) => (
           <li key={item.label} className="flex items-center justify-between gap-3">
             <span className="flex min-w-0 items-center gap-2">
-              <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: item.color }} />
+              <span className="h-2.5 w-2.5 shrink-0 rounded-xs" style={{ background: item.color }} />
               <span className="truncate text-ink">{item.label}</span>
             </span>
             <span className="font-medium text-muted">{Math.round((item.value / total) * 100)}%</span>
@@ -120,40 +150,41 @@ export function ColumnChart({
   const ticks = [max, max / 2, 0];
 
   if (items.length === 0 || items.every((item) => item.value === 0)) {
-    return <p className="flex h-48 items-center text-sm text-muted">Nothing to chart for this period.</p>;
+    return <p className="flex h-44 items-center text-sm text-muted">Nothing to chart for this period.</p>;
   }
 
   return (
-    <div className="grid grid-cols-[2.75rem_minmax(0,1fr)] gap-x-2">
-      <div className="flex h-40 flex-col justify-between text-right text-[11px] text-muted tabular-nums">
+    <div className="grid grid-cols-[2.4rem_minmax(0,1fr)] gap-x-2 sm:grid-cols-[3rem_minmax(0,1fr)] sm:gap-x-3">
+      <div className="flex h-40 flex-col justify-between text-right text-[11px] text-muted tabular-nums sm:h-44">
         {ticks.map((tick) => (
           <span key={tick}>{axis(tick)}</span>
         ))}
       </div>
-      <div className="flex h-40 items-stretch gap-1.5 border-b border-line">
+      <div className="relative flex h-40 items-stretch gap-1 border-b border-line sm:h-44 sm:gap-2">
+        <span className="pointer-events-none absolute inset-x-0 top-0 border-t border-dashed border-line/70" aria-hidden="true" />
+        <span className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-line/70" aria-hidden="true" />
         {items.map((item, index) => {
-          const height = item.value === 0 ? 4 : Math.max(8, Math.round((item.value / max) * 100));
+          const height = item.value === 0 ? 3 : Math.max(7, Math.round((item.value / max) * 100));
           const hot = index === peak && item.value > 0;
           return (
             <div key={item.label} className="relative h-full min-w-0 flex-1">
-              <div className="group absolute inset-x-0 bottom-0 flex justify-center" style={{ height: ready ? `${height}%` : "0%", transition: "height 300ms ease-out" }}>
+              <div
+                className="group absolute inset-x-0 bottom-0 flex justify-center"
+                style={{ height: ready ? `${height}%` : "0%", transition: "height 260ms cubic-bezier(0.22, 1, 0.36, 1)" }}
+              >
                 <button
                   type="button"
-                  className="flex h-full w-full max-w-8 flex-col overflow-hidden rounded-md"
+                  className="flex h-full w-full max-w-10 cursor-pointer flex-col overflow-hidden rounded-t-[3px]"
                   aria-label={`${item.label}: ${formatValue(item.value)}`}
                 >
-                  {hot ? (
-                    <span className="h-full w-full bg-brand transition-colors group-hover:bg-brand-strong" />
-                  ) : (
-                    <span className="h-full w-full bg-line transition-colors group-hover:bg-brand-mid" />
-                  )}
+                  <span
+                    className="h-full w-full transition-opacity duration-150 group-hover:opacity-85"
+                    style={{ background: hot ? "var(--color-brand)" : item.color || "var(--color-line)" }}
+                  />
                 </button>
-                <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 hidden w-max -translate-x-1/2 rounded-md border border-line bg-card px-2.5 py-2 text-left shadow-md group-hover:block group-focus-within:block">
+                <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 hidden w-max -translate-x-1/2 rounded-md border border-line bg-card px-2.5 py-1.5 text-left group-hover:block group-focus-within:block">
                   <span className="block text-[11px] text-muted">{item.label}</span>
-                  <span className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-ink tabular-nums">
-                    <span className="h-2 w-2 rounded-sm bg-brand" />
-                    {formatValue(item.value)}
-                  </span>
+                  <span className="mt-0.5 block text-xs font-semibold text-ink tabular-nums">{formatValue(item.value)}</span>
                 </span>
               </div>
             </div>
@@ -161,9 +192,9 @@ export function ColumnChart({
         })}
       </div>
       <div />
-      <div className="mt-2 flex gap-1.5">
+      <div className="mt-2 flex gap-1 sm:gap-2">
         {items.map((item) => (
-          <span key={item.label} title={item.label} className="min-w-0 flex-1 text-center text-[10px] leading-3 text-muted">
+          <span key={item.label} title={item.label} className="min-w-0 flex-1 truncate text-center text-[10px] text-muted sm:text-[11px]">
             {item.label}
           </span>
         ))}
@@ -196,8 +227,8 @@ export function Gauge({ value, caption }: { value: number; caption: string }) {
           />
         </svg>
         <figcaption className="absolute inset-x-0 bottom-0 text-center">
-          <span className="block text-3xl font-semibold tracking-tight text-ink tabular-nums">{clamped}%</span>
-          <span className="mt-1 block text-[11px] text-muted">{caption}</span>
+          <span className="block font-display text-3xl font-semibold tracking-tight text-ink tabular-nums">{clamped}%</span>
+          <span className="mt-1 block text-xs text-muted">{caption}</span>
         </figcaption>
       </div>
     </figure>
